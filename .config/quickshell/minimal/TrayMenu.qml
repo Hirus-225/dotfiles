@@ -24,12 +24,11 @@ import QtQuick
 // sous forme de modèle ; le reste est du QML ordinaire, avec Theme et
 // StyledText comme partout ailleurs.
 //
-// --- Motif de fenêtre -------------------------------------------------------
-// Repris tel quel de CalendarPopup.qml et ControlCenter.qml : une surface
-// PLEIN ÉCRAN transparente dont la bulle n'est qu'un enfant. C'est ce qui donne
-// la fermeture au clic extérieur sans surveiller un « dehors ». Un troisième
-// motif de fenêtre pour le même besoin n'aurait rien apporté.
-PanelWindow {
+// --- Fenêtre ----------------------------------------------------------------
+// Fenêtre, fermeture au clic extérieur et silhouette : voir Popup.qml, commun
+// au calendrier et au centre de contrôle. La zone de rejet couvre la barre,
+// donc le tiroir : le clic qui referme le menu ne rouvre rien.
+Popup {
     id: root
 
     // SystemTrayItem. Nullable : la fenêtre peut naître avant que l'appelant
@@ -42,18 +41,19 @@ PanelWindow {
     // se pose à partir d'elle.
     property real anchorX: 0
 
-    signal dismissed()
-
-    WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-traymenu"
 
-    // Rien à taper dans un menu contextuel, comme dans le calendrier.
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    // Centrée sur la cellule cliquée, puis rabattue dans l'écran. Le tiroir
+    // vit à droite de la barre : sans la borne, un menu large sortirait par
+    // le bord droit.
+    bubbleX: Math.max(8, Math.min(root.anchorX - bubble.width / 2, root.width - bubble.width - 8))
 
-    anchors { top: true; bottom: true; left: true; right: true }
-
-    exclusionMode: ExclusionMode.Ignore
-    color: "transparent"
+    // Largeur fixe et libellés élidés. L'alternative — se dimensionner sur le
+    // plus long libellé — laisserait une application décider de la largeur
+    // d'une fenêtre de la barre, et le menu de blueman contient « Profils
+    // audio et d'entrée sur DualSense Wireless Controller ».
+    bubbleWidth: 320
+    bubbleHeight: list.implicitHeight
 
     // --- Navigation par pile, pas par imbrication -------------------------
     // Un sous-menu REMPLACE la liste au lieu de s'indenter dessous. Ce n'est
@@ -115,130 +115,86 @@ PanelWindow {
         return out;
     }
 
-    // Zone de rejet : tout l'écran, sous la bulle. Elle comprend la barre,
-    // donc le tiroir : le clic qui referme le menu ne rouvre rien.
-    MouseArea {
-        anchors.fill: parent
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onClicked: root.dismissed()
-    }
+    // MenuList porte exactement ce qui manque ici : l'empilement, le
+    // plafond de hauteur et le défilement au-delà. spacing: 0 parce qu'un
+    // menu contextuel est contigu, contrairement aux listes de réseaux.
+    MenuList {
+        id: list
 
-    Rectangle {
-        id: bubble
+        width: parent.width
+        rows: 12
+        rowHeight: 30
+        spacing: 0
 
-        anchors.top: parent.top
-        anchors.topMargin: Theme.barHeight + 8
+        // Ligne de retour, présente seulement en sous-menu. Elle n'est
+        // pas une TrayMenuEntry : elle ne vient pas de DBusMenu et ne
+        // déclenche rien chez l'application.
+        Item {
+            width: list.width
+            height: root.stack.length > 0 ? list.rowHeight : 0
+            visible: root.stack.length > 0
 
-        // Centrée sur la cellule cliquée, puis rabattue dans l'écran. Le
-        // tiroir vit à droite de la barre : sans la borne, un menu large
-        // sortirait par le bord droit.
-        x: Math.max(8, Math.min(root.anchorX - width / 2, root.width - width - 8))
+            Rectangle {
+                anchors.fill: parent
+                anchors.leftMargin: 4
+                anchors.rightMargin: 4
+                radius: 6
 
-        // Largeur fixe et libellés élidés. L'alternative — se dimensionner sur
-        // le plus long libellé — laisserait une application décider de la
-        // largeur d'une fenêtre de la barre, et le menu de blueman contient
-        // « Profils audio et d'entrée sur DualSense Wireless Controller ».
-        implicitWidth: 320
-        implicitHeight: list.implicitHeight
+                color: backHover.hovered
+                       ? Theme.fgHover
+                       : "transparent"
 
-        // Fond, rayon et filet repris de CalendarPopup.qml : trois bulles qui
-        // sortent de la même barre n'ont pas à avoir trois silhouettes.
-        color: Theme.bg
-        radius: 14
-        border.width: 1
-        border.color: Theme.muted
+                Behavior on color { ColorAnimation { duration: 100 } }
 
-        // Absorbe les clics tombés dans la bulle. Sans elle, ils
-        // traverseraient jusqu'à la zone de rejet et refermeraient le menu
-        // avant que la ligne visée ait reçu quoi que ce soit.
-        MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
+                StyledText {
+                    anchors.left: parent.left
+                    anchors.leftMargin: 8
+                    anchors.verticalCenter: parent.verticalCenter
+
+                    // md-chevron_left, le même glyphe que le chevron de la
+                    // barre, vérifié au rendu.
+                    text: "\u{F0141}"
+                    color: Theme.accent
+                }
+            }
+
+            HoverHandler { id: backHover }
+
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.ascend()
+            }
         }
 
-        // MenuList porte exactement ce qui manque ici : l'empilement, le
-        // plafond de hauteur et le défilement au-delà. spacing: 0 parce qu'un
-        // menu contextuel est contigu, contrairement aux listes de réseaux.
-        MenuList {
-            id: list
+        Repeater {
+            model: root.entries
 
-            width: parent.width
-            rows: 12
-            rowHeight: 30
-            spacing: 0
+            TrayMenuEntry {
+                required property var modelData
 
-            // Ligne de retour, présente seulement en sous-menu. Elle n'est
-            // pas une TrayMenuEntry : elle ne vient pas de DBusMenu et ne
-            // déclenche rien chez l'application.
-            Item {
                 width: list.width
-                height: root.stack.length > 0 ? list.rowHeight : 0
-                visible: root.stack.length > 0
+                entry: modelData
+                rowHeight: list.rowHeight
 
-                Rectangle {
-                    anchors.fill: parent
-                    anchors.leftMargin: 4
-                    anchors.rightMargin: 4
-                    radius: 6
-
-                    color: backHover.hovered
-                           ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.10)
-                           : "transparent"
-
-                    Behavior on color { ColorAnimation { duration: 100 } }
-
-                    StyledText {
-                        anchors.left: parent.left
-                        anchors.leftMargin: 8
-                        anchors.verticalCenter: parent.verticalCenter
-
-                        // md-chevron_left, le même glyphe que le chevron de la
-                        // barre, vérifié au rendu.
-                        text: "\u{F0141}"
-                        color: Theme.accent
-                        style: Text.Normal
-                    }
-                }
-
-                HoverHandler { id: backHover }
-
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.ascend()
-                }
+                onActivated: root.close()
+                onSubmenuRequested: handle => root.descend(handle)
             }
+        }
 
-            Repeater {
-                model: root.entries
+        // DBusMenu est distant : la disposition arrive après l'ouverture.
+        // Sans cette ligne, le menu naît comme une bulle plate de 2 px, ce
+        // qui se lit comme un bug plutôt que comme une attente.
+        StyledText {
+            width: list.width
+            height: root.entries.length === 0 ? list.rowHeight : 0
+            visible: root.entries.length === 0
 
-                TrayMenuEntry {
-                    required property var modelData
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
 
-                    width: list.width
-                    entry: modelData
-                    rowHeight: list.rowHeight
-
-                    onActivated: root.dismissed()
-                    onSubmenuRequested: handle => root.descend(handle)
-                }
-            }
-
-            // DBusMenu est distant : la disposition arrive après l'ouverture.
-            // Sans cette ligne, le menu naît comme une bulle plate de 2 px, ce
-            // qui se lit comme un bug plutôt que comme une attente.
-            StyledText {
-                width: list.width
-                height: root.entries.length === 0 ? list.rowHeight : 0
-                visible: root.entries.length === 0
-
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-
-                text: "…"
-                color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.45)
-                style: Text.Normal
-            }
+            text: "…"
+            color: Theme.fgDim
         }
     }
 }

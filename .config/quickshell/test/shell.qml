@@ -1,28 +1,19 @@
 import Quickshell
 import QtQuick
 
+// Test minimal : `qs -c test`. Vérifie que Quickshell, Wayland et la police
+// répondent, sans rien de la vraie config.
 ShellRoot {
-    Variants {
-        model: Quickshell.screens
+    PanelWindow {
+        anchors { top: true; left: true; right: true }
+        implicitHeight: 40
+        color: "transparent"
 
-        PanelWindow {
-            property var modelData
-            screen: modelData
-
-            anchors {
-                top: true
-                left: true
-                right: true
-            }
-
-            implicitHeight: 40
-            color: "transparent"
-
-            Text {
-                anchors.centerIn: parent
-                color: "#cdd6f4"
-                text: "Hello Quickshell"
-            }
+        Text {
+            anchors.centerIn: parent
+            text: "Hello Quickshell"
+            color: "white"
+            font.pixelSize: 16
         }
     }
 }

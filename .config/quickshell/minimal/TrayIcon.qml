@@ -85,6 +85,5 @@ Item {
 
         visible: root.missing && root.fallbackText !== ""
         text: root.fallbackText
-        style: Text.Normal
     }
 }

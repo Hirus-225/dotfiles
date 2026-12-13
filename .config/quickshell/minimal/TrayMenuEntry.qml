@@ -85,7 +85,7 @@ Item {
         // Même règle que MenuRow : le fond ne marque QUE le survol. L'état
         // coché se lit sur la marque de droite.
         color: hover.hovered && root.enabled
-               ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.10)
+               ? Theme.fgHover
                : "transparent"
 
         // Une entrée désactivée reste lisible, mais visiblement inerte.
@@ -125,7 +125,6 @@ Item {
             // barre.
             text: root.entry ? root.entry.text : ""
             elide: Text.ElideRight
-            style: Text.Normal
         }
 
         // La marque de droite porte les deux cas, qui s'excluent : un
@@ -144,8 +143,7 @@ Item {
                                    : ""
 
             color: root.checked ? Theme.accent
-                                : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.55)
-            style: Text.Normal
+                                : Theme.fgSecondary
         }
     }
 

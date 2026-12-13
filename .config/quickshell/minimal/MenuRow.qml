@@ -47,7 +47,7 @@ Item {
         // teinté par ligne transformerait la liste en damier dès que deux
         // appareils sont connectés.
         color: hover.hovered && root.actionable
-               ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.10)
+               ? Theme.fgHover
                : "transparent"
 
         opacity: root.actionable ? pulse : 0.4
@@ -75,7 +75,6 @@ Item {
             text: root.icon
             color: root.on ? Theme.accent : Theme.fg
             font.pixelSize: Theme.fontSize + 3
-            style: Text.Normal
 
             Behavior on color { ColorAnimation { duration: 150 } }
         }
@@ -94,7 +93,6 @@ Item {
 
                 text: root.label
                 elide: Text.ElideRight
-                style: Text.Normal
             }
 
             StyledText {
@@ -104,8 +102,7 @@ Item {
                 text: root.detail
                 elide: Text.ElideRight
                 font.pixelSize: Theme.fontSize - 3
-                color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.55)
-                style: Text.Normal
+                color: Theme.fgSecondary
             }
         }
 
@@ -117,9 +114,8 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
 
             text: root.trailing
-            color: root.on ? Theme.accent : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.55)
+            color: root.on ? Theme.accent : Theme.fgSecondary
             font.pixelSize: Theme.fontSize
-            style: Text.Normal
         }
     }
 

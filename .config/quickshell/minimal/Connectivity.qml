@@ -19,7 +19,7 @@ import QtQuick
 // donc ouvertes en continu, et le PwObjectTracker de Services est instancié en
 // continu lui aussi. Coût mesuré : voir l'en-tête de Services.qml.
 //
-// Depuis que Volume.qml a quitté la barre, c'est ce tracker-là, et lui seul,
+// Il n'y a pas de module de volume dans la barre : c'est ce tracker-là, et lui seul,
 // qui peuple PwNodeAudio. Sans PwObjectTracker, mesuré : volume reste à 0 et
 // volumes à [] indéfiniment. La garde `audioAvailable` couvre la fenêtre de
 // démarrage où defaultAudioSink est encore nul.
@@ -29,16 +29,16 @@ Rectangle {
     signal clicked()
 
     implicitWidth: icons.implicitWidth + 18
-    implicitHeight: 22
+    implicitHeight: Theme.pillHeight
 
     radius: height / 2
-    color: Theme.muted
+    color: Theme.pillColor
 
     // Trois niveaux, pas deux : « indisponible » (pas de radio, rfkill,
     // démon absent) ne doit pas se confondre avec « éteint ».
     function tint(available: bool, on: bool): color {
-        if (!available) return Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.22);
-        if (!on) return Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.45);
+        if (!available) return Theme.fgUnavailable;
+        if (!on) return Theme.fgDim;
         return Theme.accent;
     }
 
@@ -67,12 +67,23 @@ Rectangle {
     // que celui du slider du panneau (md-volume_off) : la même situation ne
     // doit pas avoir deux icônes selon la surface qui l'affiche.
     readonly property string volumeGlyph:
-          !root.audioAvailable           ? "\u{F0581}"   // md-volume_off
-        : Services.audio.muted           ? "\u{F0581}"
-        : root.pct === 0                 ? "\u{F0581}"
-        : root.pct <= 33                 ? "\u{F057F}"   // md-volume_low
-        : root.pct <= 66                 ? "\u{F0580}"   // md-volume_medium
-                                         : "\u{F057E}"  // md-volume_high
+        Glyphs.volume(root.audioAvailable, Services.audio?.muted ?? false, root.pct)
+
+    // --- Wi-Fi : la teinte dit « allumé », le glyphe dit « connecté » -------
+    // La teinte garde son sens de radio (indisponible / éteint / allumé). Le
+    // glyphe ajoute ce qu'elle ne pouvait pas dire : allumé mais connecté à
+    // rien (contour vide) se distingue enfin d'allumé et connecté (barres de
+    // force du signal). Noms vérifiés dans la police : F091F/F0922/F0925/F0928
+    // = md-wifi_strength_1..4, F092F = wifi_strength_outline, F092E =
+    // wifi_strength_off_outline.
+    readonly property string wifiGlyph: {
+        if (!Services.wifiAvailable || !Services.wifiEnabled) return "\u{F092E}";
+        const n = Services.wifiConnected;
+        if (!n) return "\u{F092F}";
+        const s = n.signalStrength;
+        const level = s >= 0.75 ? 3 : s >= 0.5 ? 2 : s >= 0.25 ? 1 : 0;
+        return String.fromCodePoint(0xF091F + 3 * level);
+    }
 
     // --- Ce que tint() veut dire pour une cloche ----------------------------
     // Même exercice que pour le volume : les trois niveaux gardent le sens le
@@ -117,7 +128,6 @@ Rectangle {
 
                 text: root.bellGlyph
                 color: root.tint(Services.swayncAvailable, root.notifOn)
-                style: Text.Normal
 
                 Behavior on color { ColorAnimation { duration: 150 } }
             }
@@ -131,7 +141,6 @@ Rectangle {
 
                 text: root.badge
                 color: root.tint(Services.swayncAvailable, root.notifOn)
-                style: Text.Normal
 
                 Behavior on color { ColorAnimation { duration: 150 } }
             }
@@ -150,10 +159,14 @@ Rectangle {
             opacity: 0.25
         }
 
+        // Largeur figée pour la même raison que le volume : les glyphes de
+        // force du signal n'ont pas tous la même chasse.
         StyledText {
-            text: "\u{F1EB}"
+            width: root.wifiWidth
+            horizontalAlignment: Text.AlignHCenter
+
+            text: root.wifiGlyph
             color: root.tint(Services.wifiAvailable, Services.wifiEnabled)
-            style: Text.Normal      // sur un aplat, pas de contour
 
             Behavior on color { ColorAnimation { duration: 150 } }
         }
@@ -161,7 +174,6 @@ Rectangle {
         StyledText {
             text: "\u{F293}"
             color: root.tint(Services.btAvailable, Services.btEnabled)
-            style: Text.Normal
 
             Behavior on color { ColorAnimation { duration: 150 } }
         }
@@ -179,7 +191,6 @@ Rectangle {
 
             text: root.volumeGlyph
             color: root.tint(root.audioAvailable, root.audioOn)
-            style: Text.Normal
 
             Behavior on color { ColorAnimation { duration: 150 } }
         }
@@ -190,7 +201,11 @@ Rectangle {
 
     readonly property real bellWidth: Math.max(mBell.width, mBellOff.width)
 
-    // Mesure hors scène : ces quatre objets ne peignent rien et ne se
+    readonly property real wifiWidth:
+        Math.max(mWifiOff.width, mWifiNone.width, mWifi1.width, mWifi2.width,
+                 mWifi3.width, mWifi4.width)
+
+    // Mesure hors scène : ces objets ne peignent rien et ne se
     // réévaluent qu'au changement de police.
     TextMetrics { id: mOff;  font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize; text: "\u{F0581}" }
     TextMetrics { id: mLow;  font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize; text: "\u{F057F}" }
@@ -198,8 +213,14 @@ Rectangle {
     TextMetrics { id: mHigh; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize; text: "\u{F057E}" }
     TextMetrics { id: mBell;    font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize; text: "\u{F009A}" }
     TextMetrics { id: mBellOff; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize; text: "\u{F009B}" }
+    TextMetrics { id: mWifiOff;  font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize; text: "\u{F092E}" }
+    TextMetrics { id: mWifiNone; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize; text: "\u{F092F}" }
+    TextMetrics { id: mWifi1;    font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize; text: "\u{F091F}" }
+    TextMetrics { id: mWifi2;    font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize; text: "\u{F0922}" }
+    TextMetrics { id: mWifi3;    font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize; text: "\u{F0925}" }
+    TextMetrics { id: mWifi4;    font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize; text: "\u{F0928}" }
 
-    // --- Molette : l'accumulateur de Volume.qml, déplacé tel quel -------------
+    // --- Molette : accumulateur de volume ------------------------------------
     // Le pavé tactile émet des deltas continus très fins : on accumule jusqu'au
     // cran (120). L'application est différée d'une frame — mesuré : après une
     // écriture, PipeWire renvoie l'ancienne valeur pendant ~2 ms avant que la
@@ -211,10 +232,9 @@ Rectangle {
     // le geste continu sur un pavé tactile plutôt que quantifié par tranches
     // perdues.
     //
-    // Seule différence avec l'original : sans sortie audio, l'accumulateur est
-    // remis à zéro au lieu d'être laissé à grossir. Dans Volume.qml il gonflait
-    // indéfiniment, et le premier cran après le branchement d'un casque aurait
-    // appliqué toute la salve d'un coup — écrêtée à 100 %.
+    // Sans sortie audio, l'accumulateur est remis à zéro au lieu de grossir :
+    // sinon le premier cran après le branchement d'un casque appliquerait
+    // toute la salve d'un coup, écrêtée à 100 %.
     property int wheelAcc: 0
     property int step: 5
 
@@ -231,8 +251,7 @@ Rectangle {
             root.wheelAcc -= notches * 120;
 
             // setVolume écrête à [0, 1] et lève la sourdine APRÈS l'écriture,
-            // donc sans blip au volume précédent. C'est exactement ce que
-            // faisaient les deux dernières lignes de Volume.qml.
+            // donc sans blip au volume précédent.
             Services.setVolume((root.pct + notches * root.step) / 100);
         }
     }
@@ -247,9 +266,8 @@ Rectangle {
     // icônes n'a de zone propre — la bulle est un objet, pas trois boutons
     // collés.
     //
-    // Le clic sur l'icône de son n'active donc PAS la sourdine, contrairement
-    // à ce que faisait Volume.qml. La bascule de sourdine vit maintenant sur
-    // le disque de tête du slider, dans le panneau, qui est à un clic d'ici.
+    // Le clic sur l'icône de son n'active donc PAS la sourdine : elle vit sur
+    // le disque de tête du slider, dans le panneau, à un clic d'ici.
     MouseArea {
         id: zoneAll
         anchors.fill: parent

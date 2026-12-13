@@ -79,7 +79,7 @@ Item {
             height: parent.height * 0.42
             anchors.verticalCenter: parent.verticalCenter
 
-            color: Theme.bg
+            color: Theme.accentFg
             opacity: 0.35
         }
 
@@ -89,9 +89,8 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
 
             text: root.icon
-            color: Theme.bg
+            color: Theme.accentFg
             font.pixelSize: Theme.fontSize + 1
-            style: Text.Normal      // pas de contour : l'icône est sur un aplat
         }
     }
 

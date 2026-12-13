@@ -75,8 +75,7 @@ MenuList {
         elide: Text.ElideRight
         verticalAlignment: Text.AlignVCenter
         font.pixelSize: Theme.fontSize - 2
-        color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.55)
-        style: Text.Normal
+        color: Theme.fgSecondary
     }
 
     Repeater {

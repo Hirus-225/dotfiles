@@ -27,7 +27,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: 10
-        color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.06)
+        color: Theme.fgSurface
     }
 
     Flickable {

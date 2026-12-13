@@ -8,7 +8,7 @@ A Quickshell (QML-based Wayland shell) configuration directory. Not a software p
 no build system, package manager, test suite, or linter. QML is interpreted at runtime; the only
 validation is running the shell and reading its logs.
 
-Runtime targets Hyprland on Arch (Quickshell 0.3.1, `/usr/bin/qs`).
+Runtime targets Hyprland on Arch (Quickshell 0.3.2, `/usr/bin/qs`).
 
 ## Running
 
@@ -30,6 +30,16 @@ qs kill -c minimal
 qs log                 # logs of a daemonized instance (qs -d)
 ```
 
+Two runtime gotchas seen on this machine (Quickshell 0.3.2 running on Qt 6.12.1, built for 6.12.0):
+
+- After a hot reload **fails**, the instance can keep reporting `X is not a type` for an inline
+  `component` even once the file is fixed. If a fresh `qs -p <copy>` loads the file fine, restart
+  the instance.
+- `qs kill` can crash during teardown (Qt fatal in `QWindow::unsetCursor`); the crash handler then
+  **restarts the old instance**, and a following `qs -c minimal -d` leaves **two bars**. After a
+  restart, check `qs list --all`; remove an extra instance with `kill -9 <pid>` (SIGKILL does not
+  trigger the crash handler; the swaync `dbus-monitor` dies with it via pdeathsig).
+
 ## Architecture (`minimal/`)
 
 **No `qmldir` file, by design.** Quickshell auto-registers every `.qml` in the config directory:
@@ -39,30 +49,109 @@ no import statement. Adding a new component means dropping a `.qml` file in the 
 else needs updating.
 
 **Per-monitor instantiation.** `shell.qml` → `ShellRoot` → `Variants { model: Quickshell.screens }`
-→ one `Bar` per screen. `Variants` injects a `modelData` property into each instance; `Bar.qml`
-declares `required property var modelData` and assigns it to `screen`. Any new top-level window
-replicated across monitors follows this same shape.
+→ one `Scope` per screen holding `Bar` and `ScreenCorners`. `Variants` injects `modelData` into the
+Scope, which passes it on (`Bar.modelData`, `ScreenCorners.screen`). Any new top-level window
+replicated across monitors goes in that Scope.
 
-**Theme.qml is the single source of truth for color and font.** It is a singleton that live-reloads
-from pywal's `~/.cache/wal/colors.json` via `FileView { watchChanges: true }`, mapping
-`special.background`/`special.foreground`/`colors.color4`/`color8`/`color1` onto
-`bg`/`fg`/`accent`/`muted`/`alert`. The Catppuccin hex literals in the property declarations are
-only fallbacks for before the file loads. Never hardcode a color or font in a component — add a
-property to `Theme` so the pywal binding stays intact.
+**Screen corners.** `ScreenCorners.qml` creates four `ScreenCorner.qml` windows per screen: tiny
+r×r overlay surfaces (not one fullscreen transparent layer, which the compositor would have to blend
+every frame), input-transparent via an empty `mask: Region {}`, drawn as one `Shape` mirrored per
+corner. Color/radius in `Theme.screenCorner`/`screenCornerRadius` (radius = Hyprland
+`decoration.rounding`). Hyprland gives namespace `quickshell-corners` `no_anim`.
+
+**Theme.qml is the single source of truth for color and font.** It is a singleton with two live
+palette sources, by priority: **matugen** (`~/.cache/matugen/quickshell.json`, Material 3 roles —
+`surface`/`on_surface`/`primary`/`on_primary`/`surface_container(_highest)`/`outline_variant`/
+`on_surface_variant`/`error` mapped onto `bg`/`fg`/`accent`/`accentFg`/`surfaceRaised`/`muted`/
+`border`/`fgVariant`/`alert`), then **pywal** (`~/.cache/wal/colors.json`, which leaves the
+Material-only roles equal to the old pywal colors). `Theme.paletteSource` says which one is live;
+deleting the matugen file falls back to pywal on the fly. The Catppuccin literals are only fallbacks
+before load. The matugen file is written by `~/.config/hypr/scripts/refresh_colors.sh` (after pywal;
+the rest of the system stays on pywal). Never hardcode a color or font in a component — add a
+property to `Theme`. Text/icons drawn on `accent` use `accentFg`.
 
 **StyledText.qml is the text base class.** `Clock` and `Battery` extend it rather than `Text`, which
 is where they inherit `Theme.fg`, the font family/size, and `NativeRendering`. New text elements
-should extend `StyledText` too.
+should extend `StyledText` too. Its default style is `Text.Normal` (the bar is opaque); don't
+re-add `style:` per component.
 
-**Bar layout** is anchor-based inside a single `PanelWindow` (32px, anchored top/left/right):
-`Workspaces` left, `Clock` centered, `Battery` right.
+**Theme also owns the derived tones.** `fgSurface`/`fgHover`/`fgLine`/`fgUnavailable`/`fgFaint`/
+`fgDim`/`fgSecondary` are `fg` at fixed opacities, plus `barHeight`, `popupRadius`, `popupGap`. Use
+them instead of writing `Qt.rgba(Theme.fg.r, …)` in a component.
+
+**Services.qml is the only file that talks to system services** (PipeWire, NetworkManager, BlueZ,
+UPower, SystemTray, sysfs backlight, swaync). Modules read its nullable/guarded properties and call
+its functions; they don't import `Quickshell.Services.*` themselves. Low-battery notification lives
+here (once for all screens). QML gotcha hit TWICE here: never name a property `onXxx` — it parses as
+a signal handler (`usingBattery`, not `onBattery`; `accentFg`, not `onAccent`).
+
+**Bar layout** is anchor-based inside a single **transparent** `PanelWindow` (`Theme.barHeight` =
+35px, anchored top/left/right, layer namespace `quickshell-bar`). Every group of modules sits in its
+own pill — `Pill.qml` (rounded `Theme.pillColor` background + a Row; invisible children are skipped)
+or the built-in pill of `Tray`/`Connectivity`, all `Theme.pillHeight` tall. Left: `Workspaces` pill,
+`ActiveWindow` pill (elided before the clock). Center: `Island` (the clock pill, which morphs into
+the OSD). Right-to-left: `[Battery +
+PowerMenu]` ← `Connectivity` ← `Tray`, each anchored to the next with `root.gap`. Hyprland blurs
+the bar layer (`~/.config/hypr/modules/apparence.lua`, `ignore_alpha` so only pills are blurred).
+
+**Popups** (`ControlCenter`, `CalendarPopup`, `TrayMenu`) all extend `Popup.qml`: a fullscreen
+transparent overlay `PanelWindow` whose outside area closes it on click or Escape, holding one
+themed bubble that animates in (slide + scale + fade) and out, with a drop shadow
+(`RectangularShadow`, a sibling that mirrors the bubble's geometry and animations because the bubble
+clips; values in `Theme.shadow*`, matched to Hyprland's window shadow). A popup only sets
+`bubbleWidth`/`bubbleHeight`/`bubbleX` and its content. To close one, call `close()` — it plays the
+exit animation and only then emits `dismissed()`; never emit `dismissed()` directly. `Bar.qml`
+owns each one through a `LazyLoader` (`active: true` to open; the popup emits `dismissed()`), so a
+closed popup does not exist at all.
+
+**OSD.** `Osd.qml` (singleton) owns OSD state for volume, brightness and keyboard backlight, once
+for all screens; `Island.qml` (one per bar) only renders it, cross-fading clock ↔ OSD while the pill
+width animates. Volume is detected from PipeWire signals, brightness from the sysfs `FileView` in
+`Services`, keyboard backlight by IPC (`qs ipc -c minimal call osd keyboard <0..1>`, called by
+`~/.config/hypr/scripts/kbd_backlight.sh`). It is armed 1.5 s after (re)load and muted while the
+control center is open. Shared icons live in `Glyphs.qml`.
+
+**Island modes**, by priority: `osd` > `media` > `clock`. `Media.qml` (singleton) picks the MPRIS
+player (playing first, else the last shown; `playerctld` proxy and title-less players excluded),
+peeks 3 s on track change, and refreshes `position` once a second only while an island shows the
+player (`Media.viewers`). In clock mode a small round cover precedes the clock; hovering *it* (not
+the clock, which must stay clickable for the calendar) expands the player; leaving the island
+collapses it after 400 ms.
+
+**Launcher.** `Launcher.qml` (singleton: state, IPC target `launcher` with `toggle/show/hide(tab)`,
+data and actions) + `LauncherPopup.qml` (a `Popup` with `Exclusive` keyboard focus, opened by a
+`LazyLoader` in `Bar.qml` on the Hyprland-focused screen only). Tabs: `apps` (`DesktopEntries`,
+accent-insensitive scoring, then launch count from `Quickshell.statePath("launcher-usage.json")` —
+bound to the file's `text()`, since `loaded` never fired with `blockLoading`), `clipboard`
+(`cliphist list`, copy/delete pass the whole line on stdin via `$1`, detached so a closing popup
+can't kill them), `power` (old `powermenu.sh` actions; everything but lock needs a second Enter),
+`wallpapers` (a `GridView` of `~/Images/Wallpapers`, thumbnails decoded at thumbnail size, opens on
+the current one read from `~/.cache/wal/wal`; applying runs `~/.config/hypr/scripts/set_wallpaper.sh`
+= awww + `wal -n` + hyprlock copy + `refresh_colors.sh`). Hyprland binds `Super+Space`/`Super+H`/
+`Super+Escape`/`Super+W` call `qs ipc … toggle <tab> || <rofi/waypaper fallback>`.
+`PowerMenu.qml` (bar button) opens the power tab.
+
+**Measurement notes.** `minimal/NOTES-mesures.md` keeps the measurements behind non-obvious
+decisions in `Services.qml`/`Tray.qml` (referenced as `§Sx`/`§Tx` in comments).
+`minimal/NOTES-lockscreen.md` documents the abandoned Quickshell lockscreen (hyprlock is used).
 
 ## System dependencies the config assumes
 
-- **Hyprland** — `Workspaces.qml` uses `Quickshell.Hyprland` (`Hyprland.workspaces`, `Hyprland.dispatch`).
-- **UPower** — `Battery.qml` uses `Quickshell.Services.UPower.UPower.displayDevice`.
+- **Hyprland** (Lua config) — `Workspaces.qml` uses `Quickshell.Hyprland` (`Hyprland.workspaces`,
+  `Hyprland.monitorFor`, `workspace.activate()`). `Hyprland.dispatch("workspace N")` fails to parse
+  with the Lua config, so always go through `activate()`. Special workspaces (id < 0) are hidden.
+- **UPower** — via `Services.battery` (`UPower.displayDevice`) and `UPower.onBattery`.
+- **notify-send** (libnotify) — low-battery alert at 10 % on battery.
+- **Media keys** (`~/.config/hypr/modules/media-controls.lua`) call `wpctl` / `brightnessctl` directly,
+  not SwayOSD, so the Island is the only OSD. SwayOSD still runs, for caps lock only; the old
+  SwayOSD bindings are kept there, commented, as the revert path.
 - **pywal** — `~/.cache/wal/colors.json`; without it the theme silently stays on the fallback palette.
 - **swaync** — keeps the `org.freedesktop.Notifications` server; Quickshell never takes it over.
+  Its look is aligned with the bar: `~/.config/swaync/style.css` imports
+  `~/.cache/matugen/colors-swaync.css` (`@define-color md_*`, the same Material roles as `Theme`,
+  generated by `refresh_colors.sh`, pywal fallback) and reuses the bubble silhouette (radius 14,
+  1 px `outline_variant` border, JetBrainsMono). The previous pywal stylesheet is
+  `style.css.pywal.bak`.
   `Services.qml` only *reads* swaync, through a permanent `dbus-monitor` child listening for
   `SubscribeV2` on `org.erikreider.swaync.cc` plus `NameOwnerChanged` for that name. That child is
   wrapped in `setpriv --pdeathsig TERM` (util-linux) so a `kill -9` of the shell cannot orphan it.

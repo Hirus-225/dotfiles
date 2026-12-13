@@ -14,32 +14,11 @@ import QtQuick
 // Quickshell.hasThemeIcon (pour détecter une icône absente) — deux fonctions
 // du cœur, pas un service.
 //
-// --- Si le tiroir est vide, ce n'est probablement pas ce fichier -----------
-// Un tiroir vide veut d'abord dire que personne ne s'est enregistré auprès du
-// watcher, pas que l'affichage est cassé. La question se tranche sur le bus,
-// pas dans le QML :
+// Tiroir vide : vérifier d'abord le bus (qui s'est enregistré auprès du
+// watcher ?) avant le QML — commande dans NOTES-mesures.md §S7.
 //
-//     busctl --user get-property org.kde.StatusNotifierWatcher \
-//       /StatusNotifierWatcher org.kde.StatusNotifierWatcher \
-//       RegisteredStatusNotifierItems
-//
-// Liste vide : le problème est l'ordre de lancement des applets, pas ici.
-// Liste pleine et pastille vide : alors c'est ce fichier. Ce qui a été mesuré
-// au moment de l'écrire est détaillé dans la section tray de Services.qml —
-// blueman s'est enregistré à chaud, sans redémarrage, contre toute attente.
-//
-// --- Pas d'animation de largeur, et c'est un choix -------------------------
-// La spec l'autorise ; voici pourquoi il est pris. Le contenu du tiroir est
-// détruit au repli (Loader.active, voir plus bas) : il n'y a plus rien à
-// faire glisser une fois le repli commencé. Animer la largeur de la pastille
-// pendant que son contenu disparaît d'un coup donnerait un mouvement qui ment
-// sur ce qui se passe — pire que pas de mouvement. Et le rattraper
-// proprement supposerait de garder le contenu vivant le temps de l'animation,
-// donc exactement ce que la règle interdit. `clip: true`, qui masquerait le
-// débordement, est banni pour cette carte.
-//
-// Reste ce qui ne coûte rien et ne ment pas : la rotation du chevron, une
-// transformation sur un seul nœud de texte, aucun relayout.
+// Pas d'animation de largeur, volontairement : le contenu est détruit au
+// repli, il n'y a rien à faire glisser (§T1). Seul le chevron tourne.
 Item {
     id: root
 
@@ -67,11 +46,9 @@ Item {
     readonly property int cellSize: 26
     readonly property int iconSize: 22
 
-    // Hauteur de la pastille, alignée sur celle de Connectivity : les deux
-    // sont côte à côte dans la barre, deux hauteurs différentes se verraient.
-    // Les cellules, elles, débordent de 2 px en haut et en bas — c'est la
-    // marge de clic, elle n'est jamais peinte (voir `slot` plus bas).
-    readonly property int pillHeight: 22
+    // Hauteur commune à toutes les pastilles de la barre (Theme.pillHeight) :
+    // elles sont côte à côte, deux hauteurs différentes se verraient.
+    readonly property int pillHeight: Theme.pillHeight
 
     implicitWidth: row.implicitWidth + 8
     implicitHeight: root.pillHeight
@@ -81,7 +58,7 @@ Item {
 
         anchors.fill: parent
         radius: height / 2
-        color: Theme.muted
+        color: Theme.pillColor
     }
 
     // spacing: 0 volontairement. Chaque cellule fait 26 px pour une icône de
@@ -97,45 +74,15 @@ Item {
         spacing: 0
 
         // Le contenu du tiroir n'existe pas replié : rien n'est construit,
-        // aucune icône n'est chargée, aucune MouseArea n'écoute.
+        // aucune icône chargée, aucune MouseArea à l'écoute.
         //
-        // Loader (QtQuick) et non LazyLoader (Quickshell), et c'est vérifié à
-        // l'exécution, pas supposé : un LazyLoader { active: true } chargeant
-        // un Rectangle dans un Row a bien construit l'objet — lazy.item non
-        // nul — mais avec parent === null, row.children.length === 0 et
-        // row.implicitWidth === 0. Rien n'entre dans l'arbre visuel.
-        // LazyLoader dérive de Reloadable, pas d'Item : c'est l'outil des
-        // fenêtres (ControlCenter, CalendarPopup dans Bar.qml), pas des
-        // éléments de barre. Il charge aussi en différé — lazy.item était
-        // encore nul au Component.onCompleted — ce qu'on ne veut pas d'un
-        // tiroir qui répond à un clic.
+        // Loader (QtQuick) et non LazyLoader : ce dernier n'entre pas dans
+        // l'arbre visuel d'un Row (§T2).
         //
-        // Loader.active a exactement la sémantique demandée : inactif, rien
-        // n'existe.
-        //
-        // La largeur explicite ci-dessous n'est pas une coquetterie, c'est un
-        // BUG DE QQuickLoader contourné, et il ne se voit qu'au deuxième clic.
-        // Mesuré, en instrumentant la bascule aller-retour :
-        //
-        //     replié, jamais ouvert   item=null   implicitWidth=0    → 34 px
-        //     ouvert                  item=Row    implicitWidth=26   → 60 px
-        //     replié APRÈS ouverture  item=null   implicitWidth=26   → 60 px
-        //
-        // Le Loader décharge bien son item — item redevient null, le contenu
-        // cesse d'exister, la règle est tenue — mais il GARDE la taille
-        // implicite du dernier item chargé. Qt ne la remet jamais à zéro
-        // (_q_updateSize sort tôt quand il n'y a plus d'item). La pastille
-        // restait donc large de 60 px, vide, après le repli.
-        //
-        // Encore une valeur plausible et fausse : rien ne prévient, et les
-        // deux états testés SÉPARÉMENT sont corrects — seul l'aller-retour
-        // révèle le défaut. Un test qui ne fait pas le chemin du retour ne
-        // prouve rien ici.
-        //
-        // On ne lit donc pas la taille implicite du Loader quand il est
-        // inactif : le Row se sert de `width`, et c'est `width` qu'on force.
-        // Pas de `visible: false` — ce n'est pas la visibilité qui est en
-        // cause, c'est une mesure périmée.
+        // La largeur explicite contourne un BUG DE QQuickLoader : déchargé, il
+        // garde la taille implicite du dernier item, et la pastille restait
+        // large et vide après le repli. Visible seulement à l'aller-retour
+        // (§T3). Le Row se sert de `width`, c'est donc `width` qu'on force.
         Loader {
             active: root.expanded
 
@@ -182,12 +129,11 @@ Item {
                 // largeur croît donc de ce côté. Déplié, la rotation le
                 // renvoie vers la droite : « repousse tout ça ».
                 text: "\u{F0141}"
-                style: Text.Normal      // sur un aplat, pas de contour
 
                 // Trois niveaux, même langage que le tint() de Connectivity :
                 // rien à montrer / replié / ouvert.
                 color: root.items.length === 0
-                       ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.35)
+                       ? Theme.fgFaint
                        : root.expanded ? Theme.accent : Theme.fg
 
                 rotation: root.expanded ? 180 : 0
@@ -231,18 +177,16 @@ Item {
                 return s ? s.charAt(0).toUpperCase() : "?";
             }
 
-            // La surface peinte de la cellule. Elle fait la hauteur de la
-            // pastille, PAS celle de la cellule : la cellule déborde de 2 px
-            // en haut et en bas pour agrandir la cible de clic, et sans
-            // `clip` un survol dessiné sur toute sa hauteur baverait hors de
-            // la pastille, sur le fond de la barre.
+            // La surface peinte de la cellule : le survol.
             Rectangle {
                 id: slot
 
                 anchors.centerIn: parent
+                // 4 px plus basse que la pastille : le survol reste à
+                // l'intérieur de ses bords arrondis.
                 width: parent.width
-                height: root.pillHeight
-                radius: 6
+                height: root.pillHeight - 4
+                radius: height / 2
 
                 // La seule affordance qui ne dépende PAS de l'icône. Elle
                 // vaut aussi pour le trou assumé de TrayIcon.iconMissing() :
@@ -279,25 +223,14 @@ Item {
                 anchors.topMargin: 1
             }
 
-            // On n'appelle PAS modelData.display(). C'était la première
-            // version, et le premier clic droit réel l'a démentie :
+            // Pas de modelData.display() : menu de plateforme, indisponible
+            // hors QApplication et sourd à Theme (§T4). Le menu est rendu en
+            // QML (TrayMenu.qml) ; QsWindow.itemRect() ne sert qu'à mesurer
+            // où est la cellule dans la barre.
             //
-            //     ERROR: Cannot display PlatformMenuEntry as quickshell was
-            //            not started in QApplication mode.
-            //
-            // display() ouvre un menu de PLATEFORME, indisponible hors mode
-            // QApplication — et qui, même disponible, serait peint par le
-            // style de widgets de Qt, donc sourd à Theme et à pywal. Le menu
-            // est rendu en QML : voir TrayMenu.qml.
-            //
-            // QsWindow.itemRect() sert encore, mais seulement à MESURER où se
-            // trouve la cellule dans la barre. Vérifié : renvoie bien un
-            // rectangle en coordonnées de fenêtre (1224,5 26x26).
-            //
-            // Renvoie false si rien n'a pu être demandé, pour que l'appelant
-            // décide de la suite. hasMenu peut rester faux après l'apparition
-            // de l'item : DBusMenu est distant, donc asynchrone, comme tous
-            // les services au démarrage à froid.
+            // Renvoie false si rien n'a pu être demandé. hasMenu peut rester
+            // faux juste après l'apparition de l'item : DBusMenu est distant,
+            // donc asynchrone.
             function openMenu(): bool {
                 if (!cell.modelData.hasMenu) return false;
 

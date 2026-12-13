@@ -1,4 +1,6 @@
 import Quickshell
+import Quickshell.Hyprland
+import Quickshell.Wayland
 import QtQuick
 
 PanelWindow {
@@ -21,50 +23,76 @@ PanelWindow {
     }
 
     implicitHeight: Theme.barHeight
-    // color: "transparent"
-    color: Theme.bg
 
-    Workspaces {
-        id: workspaces
+    // Barre TRANSPARENTE : chaque groupe de modules porte sa propre pastille
+    // (Pill.qml, et le fond intégré de Tray et Connectivity). Le namespace est
+    // la cible de la règle de flou Hyprland (apparence.lua) ; ignore_alpha y
+    // limite le flou aux pastilles, l'espace entre elles reste net.
+    color: "transparent"
+    WlrLayershell.namespace: "quickshell-bar"
+
+    // Écart entre deux pastilles, et entre une pastille et le bord de l'écran.
+    readonly property int gap: 8
+
+    // --- Gauche : espaces de travail, fenêtre active -------------------------
+    Pill {
+        id: workspacesPill
 
         anchors.verticalCenter: parent.verticalCenter
         anchors.left: parent.left
-        anchors.leftMargin: 12
+        anchors.leftMargin: root.gap
+        padding: 10
+
+        Workspaces {
+            screen: root.screen
+            anchors.verticalCenter: parent.verticalCenter
+        }
     }
 
-    ActiveWindow {
+    // La pastille épouse le titre, mais s'arrête avant celle de l'horloge :
+    // au-delà, le titre est élidé. Sa largeur ne dépend que du titre et de la
+    // position de l'horloge, jamais de sa propre position — pas de boucle.
+    Pill {
+        id: windowPill
+
         anchors.verticalCenter: parent.verticalCenter
-        anchors.left: workspaces.right
-        anchors.right: clock.left
-        anchors.leftMargin: 16
-        anchors.rightMargin: 20
+        anchors.left: workspacesPill.right
+        anchors.leftMargin: root.gap
+
+        readonly property real maxText: clockPill.x - x - 2 * root.gap - 2 * padding
+
+        ActiveWindow {
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.max(0, Math.min(implicitWidth, windowPill.maxText))
+        }
     }
 
-    Clock {
-        id: clock
+    // --- Centre : l'îlot -----------------------------------------------------
+    // L'horloge, qui se transforme en OSD (volume, luminosité, clavier) : voir
+    // Island.qml et Osd.qml. Centré sur l'écran : le calendrier, centré lui
+    // aussi, tombe dessous sans calcul de position.
+    Island {
+        id: clockPill
 
         anchors.centerIn: parent
 
         onClicked: calendar.active = true
     }
 
-    // Volume.qml n'est plus dans la barre : son pourcentage faisait doublon
-    // avec le slider du panneau, et l'état du son est désormais une des trois
-    // icônes de Connectivity. Le fichier reste sur le disque — Quickshell
-    // enregistre tout .qml du dossier, donc le composant existe toujours et
-    // reste réutilisable, il n'est simplement plus instancié.
-    // Avant la bulle de connectivité, et ancré à droite comme elle : le tiroir
-    // grandit donc vers la GAUCHE en s'ouvrant, sans jamais déplacer ni la
-    // bulle ni la batterie. C'est aussi pourquoi son chevron pointe à gauche.
+    // --- Droite : chaîne droite-à-gauche ------------------------------------
+    // Chaque pastille s'accroche à la précédente ; seule la dernière tient
+    // parent.right. Le tiroir de tray, le plus à gauche, grandit donc vers la
+    // GAUCHE en s'ouvrant sans rien déplacer — d'où son chevron pointé à
+    // gauche.
     //
-    // Tray.qml ne sait rien de tout ça : il n'expose qu'une largeur implicite,
-    // les ancrages vivent ici comme pour tous les autres modules.
+    // Le volume n'a pas de module à lui : son état est une des icônes de
+    // Connectivity, et son slider est dans le centre de contrôle.
     Tray {
         id: tray
 
         anchors.verticalCenter: parent.verticalCenter
         anchors.right: connectivity.left
-        anchors.rightMargin: 10
+        anchors.rightMargin: root.gap
 
         // Le tiroir ne connaît pas TrayMenu, exactement comme l'horloge ne
         // connaît pas le calendrier. Il dit « cet item-là, à cette abscisse » ;
@@ -72,8 +100,7 @@ PanelWindow {
         //
         // Les deux valeurs sont mises de côté AVANT l'activation : le
         // LazyLoader construit la fenêtre au moment où `active` passe à vrai,
-        // et elle lit ses propriétés dans la foulée. Les poser après
-        // donnerait une bulle née sur un item nul.
+        // et elle lit ses propriétés dans la foulée.
         onMenuRequested: (trayItem, anchorX) => {
             root.trayMenuItem = trayItem;
             root.trayMenuX = anchorX;
@@ -85,40 +112,33 @@ PanelWindow {
         id: connectivity
 
         anchors.verticalCenter: parent.verticalCenter
-        anchors.right: battery.left
-        anchors.rightMargin: 10
+        anchors.right: systemPill.left
+        anchors.rightMargin: root.gap
 
         onClicked: controlCenter.active = true
     }
 
-    Battery {
-        id: battery
-
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.right: powerMenu.left
-        anchors.rightMargin: 10
-    }
-
-    // Dernier de la chaîne d'ancrage de droite, donc le seul à tenir
-    // parent.right — la place qu'occupait la batterie jusqu'ici. Tout le reste
-    // du côté droit (tray → bulle → batterie) est une chaîne droite-à-gauche
-    // où chacun s'accroche au précédent ; insérer ici ne déplace donc qu'un
-    // seul ancrage, celui de la batterie.
+    // Batterie et extinction partagent une pastille : l'état de la machine et
+    // l'action qui l'arrête, au bout de la barre. Batterie masquée (UPower pas
+    // encore prêt, ou pas de batterie) : la Row l'ignore, la pastille se
+    // resserre sur le bouton seul.
     //
-    // Au bout de la barre, et pas entre le tray et la bulle : c'est une action
-    // terminale, pas un état à surveiller du coin de l'œil. Les trois voisins
-    // de gauche décrivent la machine (ce qui tourne, les radios, la charge) ;
-    // ce bouton, lui, l'arrête.
-    //
-    // Rien d'autre à écrire ici : contrairement à l'horloge et à la bulle, il
-    // n'émet aucun signal et n'ouvre aucune fenêtre Quickshell. Le menu est un
-    // Rofi, lancé par le script, hors de ce shell.
-    PowerMenu {
-        id: powerMenu
+    // PowerMenu n'émet rien et n'ouvre aucune fenêtre Quickshell : il lance
+    // un Rofi, hors de ce shell.
+    Pill {
+        id: systemPill
 
         anchors.verticalCenter: parent.verticalCenter
         anchors.right: parent.right
-        anchors.rightMargin: 14
+        anchors.rightMargin: root.gap
+
+        Battery {
+            anchors.verticalCenter: parent.verticalCenter
+        }
+
+        PowerMenu {
+            anchors.verticalCenter: parent.verticalCenter
+        }
     }
 
     // Ouvert par Connectivity, jamais par Battery : un pourcentage de batterie
@@ -194,6 +214,27 @@ PanelWindow {
             anchorX: root.trayMenuX
 
             onDismissed: trayMenu.active = false
+        }
+    }
+
+    // Quatrième fenêtre : le lanceur (LauncherPopup.qml). Contrairement aux
+    // trois autres, son état vit dans un singleton (Launcher.qml) : il s'ouvre
+    // par IPC depuis un raccourci clavier, sans clic dans une barre précise.
+    // Il naît donc sur l'écran qui a le FOCUS, et un seul à la fois.
+    //
+    // Sans moniteur focalisé connu (démarrage de Hyprland), toutes les barres
+    // se portent candidates plutôt qu'aucune : mieux vaut un lanceur par
+    // écran qu'un raccourci sans effet.
+    readonly property bool hasFocus:
+        Hyprland.focusedMonitor === null
+        || Hyprland.focusedMonitor === Hyprland.monitorFor(root.screen)
+
+    LazyLoader {
+        active: Launcher.open && root.hasFocus
+
+        LauncherPopup {
+            screen: root.screen
+            onDismissed: Launcher.open = false
         }
     }
 }

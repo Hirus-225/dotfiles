@@ -247,10 +247,10 @@ Column {
         visible: root.prompting
 
         radius: 8
-        color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.06)
+        color: Theme.fgSurface
         border.width: 1
         border.color: field.activeFocus ? Theme.accent
-                                        : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.15)
+                                        : Theme.fgLine
 
         Behavior on border.color { ColorAnimation { duration: 120 } }
 
@@ -264,7 +264,6 @@ Column {
             text: "\u{F0341}"           // md-lock_outline
             font.pixelSize: Theme.fontSize + 1
             color: Theme.accent
-            style: Text.Normal
         }
 
         TextInput {
@@ -304,8 +303,7 @@ Column {
                 elide: Text.ElideRight
                 width: parent.width
                 font.pixelSize: Theme.fontSize - 1
-                color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.45)
-                style: Text.Normal
+                color: Theme.fgDim
             }
         }
 
@@ -319,8 +317,7 @@ Column {
             text: root.attemptOn ? "\u{F0450}" : "\u{F012C}"   // refresh / check
             font.pixelSize: Theme.fontSize + 1
             color: field.text !== "" ? Theme.accent
-                                     : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.35)
-            style: Text.Normal
+                                     : Theme.fgFaint
 
             RotationAnimation on rotation {
                 running: root.attemptOn !== null
@@ -354,8 +351,7 @@ Column {
         verticalAlignment: Text.AlignVCenter
         font.pixelSize: Theme.fontSize - 3
         color: root.failure !== "" ? Theme.alert
-                                   : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.45)
-        style: Text.Normal
+                                   : Theme.fgDim
 
         SequentialAnimation on opacity {
             running: root.failure === "" && Services.scanning

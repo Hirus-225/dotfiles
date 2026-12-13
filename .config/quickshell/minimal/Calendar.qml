@@ -80,7 +80,6 @@ Item {
 
                 text: grid.title.charAt(0).toUpperCase() + grid.title.slice(1)
                 font.pixelSize: Theme.fontSize
-                style: Text.Normal
             }
 
             NavButton {
@@ -126,9 +125,8 @@ Item {
                 // deux M et deux S indistinguables : le point de « lun. » coûte
                 // moins cher que l'ambiguïté.
                 text: model.shortName
-                color: Theme.muted
+                color: Theme.fgVariant
                 font.pixelSize: Theme.fontSize - 2
-                style: Text.Normal
             }
         }
 
@@ -180,9 +178,8 @@ Item {
                     anchors.centerIn: parent
 
                     text: cell.model.day
-                    color: cell.isToday ? Theme.bg : Theme.fg
+                    color: cell.isToday ? Theme.accentFg : Theme.fg
                     opacity: cell.inMonth ? 1 : 0.3
-                    style: Text.Normal
                 }
             }
         }
@@ -213,7 +210,6 @@ Item {
             // la taille du NavButton, pas celle du glyphe.
             font.pixelSize: Theme.fontSize + 3
             opacity: zone.containsMouse ? 1 : 0.55
-            style: Text.Normal
 
             Behavior on opacity {
                 NumberAnimation { duration: 120; easing.type: Easing.OutQuad }

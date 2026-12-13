@@ -159,10 +159,9 @@ Item {
 
             text: root.icon
             color: root.face === Toggle.State.On || root.face === Toggle.State.Invalid
-                   ? Theme.bg
+                   ? Theme.accentFg
                    : Theme.fg
             font.pixelSize: Theme.fontSize + 3
-            style: Text.Normal      // pas de contour : l'icône est sur un aplat
         }
 
         // Frontière de la bande. Même construction que celle du Slider : le
@@ -176,7 +175,7 @@ Item {
             height: parent.height * 0.42
             anchors.verticalCenter: parent.verticalCenter
 
-            color: Theme.bg
+            color: Theme.accentFg
             opacity: 0.35
         }
 
@@ -189,11 +188,10 @@ Item {
 
             text: "\u{F0140}"      // chevron-bas
             color: root.face === Toggle.State.On || root.face === Toggle.State.Invalid
-                   ? Theme.bg
+                   ? Theme.accentFg
                    : Theme.fg
             opacity: root.canExpand ? 1 : 0.35
             font.pixelSize: Theme.fontSize
-            style: Text.Normal
 
             // Le chevron pivote au lieu de changer de glyphe : la rotation dit
             // que c'est le MÊME bouton qui s'inverse, un second glyphe dirait
