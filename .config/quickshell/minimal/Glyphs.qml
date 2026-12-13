@@ -15,6 +15,7 @@ Singleton {
     readonly property string volumeHigh:   "\u{F057E}"   // md-volume_high
     readonly property string brightness:   "\u{F00DF}"   // md-brightness_6
     readonly property string keyboard:     "\u{F030C}"   // md-keyboard
+    readonly property string capsLock:     "\u{F0632}"   // md-apple_keyboard_caps (écran de verrouillage)
 
     // Muet, sans sortie, ou à zéro s'entendent pareil : même glyphe barré.
     function volume(available: bool, muted: bool, pct: int): string {

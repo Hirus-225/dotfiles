@@ -1,7 +1,13 @@
 # Écran de verrouillage Quickshell — ce qui a été mesuré
 
-**Statut : abandonné.** `Lock.qml` a existé, fonctionnait, et a été retiré le
-2026-09-09. hyprlock reste l'écran de verrouillage de cette machine.
+**Statut : repris le 2026-12-13, en config séparée (`../lock/`).** `Lock.qml`
+avait existé dans `minimal/`, fonctionnait, et a été retiré le 2026-09-09. La
+reprise tourne dans son propre processus (`qs -n -c lock`, lancé par
+`lock_cmd`, qui sort au déverrouillage) : la barre et le verrou ne peuvent plus
+s'entraîner l'un l'autre dans leur chute (§2). Bascule faite le même jour,
+d'un seul geste (§5) : `lock_cmd`, Super+L, capot et launcher passent tous par
+`loginctl lock-session` → `qs -n -c lock`. `hyprlock.conf` reste comme retour
+arrière.
 
 Il a fonctionné **sur la vraie session**, pas seulement au banc. Le journal de
 l'instance de production (PID 1726, `minimal/shell.qml`, sortie `wayland-1`)

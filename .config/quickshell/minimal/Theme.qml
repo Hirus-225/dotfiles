@@ -120,6 +120,14 @@ Singleton {
     property int shadowBlur: 30
     property int shadowOffsetY: 8
 
+    // Écran de verrouillage (config ../lock, qui lit ce fichier par lien
+    // symbolique). Deux voiles et pas un : NOTES-lockscreen.md §6 a mesuré
+    // qu'un voile plat ne rend pas un texte clair lisible sur un fond clair
+    // sans éteindre l'image ; voile global léger + bandeaux denses là où il y a
+    // du texte donnent 5.7:1 (horloge) et 4.55:1 (date) sur du blanc uni.
+    readonly property color lockVeil: Qt.rgba(bg.r, bg.g, bg.b, 0.32)
+    readonly property color lockBand: Qt.rgba(bg.r, bg.g, bg.b, 0.80)
+
     // Silhouette commune des trois bulles (voir Popup.qml).
     property int popupRadius: 14
     property int popupGap: 8

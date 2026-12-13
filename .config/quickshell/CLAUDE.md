@@ -12,12 +12,13 @@ Runtime targets Hyprland on Arch (Quickshell 0.3.2, `/usr/bin/qs`).
 
 ## Running
 
-This directory holds **two independent configs**, each a subdirectory with its own `shell.qml`.
+This directory holds **three independent configs** (`minimal`, `test`, `lock`), each a subdirectory with its own `shell.qml`.
 There is no `shell.qml` at the root, so bare `qs` (the "default" config) will fail — always select one:
 
 ```sh
 qs -c minimal          # the real bar
 qs -c test             # smoke test: a transparent 40px panel saying "Hello Quickshell"
+QS_LOCK_PREVIEW=1 qs -c lock   # lock screen UI in a plain window, locks nothing
 qs -p ~/.config/quickshell/minimal   # equivalent, by path
 ```
 
@@ -131,9 +132,22 @@ the current one read from `~/.cache/wal/wal`; applying runs `~/.config/hypr/scri
 `Super+Escape`/`Super+W` call `qs ipc … toggle <tab> || <rofi/waypaper fallback>`.
 `PowerMenu.qml` (bar button) opens the power tab.
 
+**Lock screen (`lock/`, separate config).** A one-shot process: `qs -n -c lock` locks on start
+(`WlSessionLock`, after a PAM start/abort preflight) and quits on unlock. Kept out of `minimal/` on
+purpose: ext-session-lock keeps the session locked if the client dies, so the lock must not share
+a process with the bar or its hot reloads. `lock/Theme.qml`, `lock/StyledText.qml` and `lock/Glyphs.qml`
+are symlinks to `minimal/`. Caps Lock state: `hyprctl devices -j` (at lock and on each Caps Lock
+press, throttled to 1/s while typing) plus letter case vs Shift, since Quickshell exposes no
+keyboard state; the same query gives the active keymap of Hyprland's `main` (last-used) keyboard.
+The lock turns the screen off after 30 s idle and back on at the first key/mouse move, via
+`~/.config/hypr/scripts/dpms.sh` (never in preview). Background: `~/.cache/wal/lock_wallpaper.jpg`,
+pre-blurred by `~/.config/hypr/scripts/lock_wallpaper.sh`, falling back to `current_wallpaper.png`. Never run `qs -c lock` without `QS_LOCK_PREVIEW=1` to test: it really locks.
+`QS_LOCK_PAMDIR` (preview only) points PAM at a `pam_permit`/`pam_deny` test stack.
+
 **Measurement notes.** `minimal/NOTES-mesures.md` keeps the measurements behind non-obvious
 decisions in `Services.qml`/`Tray.qml` (referenced as `§Sx`/`§Tx` in comments).
-`minimal/NOTES-lockscreen.md` documents the abandoned Quickshell lockscreen (hyprlock is used).
+`minimal/NOTES-lockscreen.md` holds the lock-screen measurements and traps (§1–§7) that `lock/`
+is built on.
 
 ## System dependencies the config assumes
 

@@ -166,7 +166,7 @@ Singleton {
     // par la config actuelle (vérifié : « ')' expected »). En Lua, dispatch
     // prend une expression hl.dsp.*.
     readonly property var powerActions: [
-        { id: "lock",     label: "Verrouiller", glyph: "\u{F033E}", confirm: false, command: ["hyprlock"] },
+        { id: "lock",     label: "Verrouiller", glyph: "\u{F033E}", confirm: false, command: ["loginctl", "lock-session"] },
         { id: "logout",   label: "Déconnexion", glyph: "\u{F0343}", confirm: true,  command: ["hyprctl", "dispatch", "hl.dsp.exit()"] },
         { id: "suspend",  label: "Veille",      glyph: "\u{F0904}", confirm: true,  command: ["systemctl", "suspend"] },
         { id: "reboot",   label: "Redémarrer",  glyph: "\u{F0709}", confirm: true,  command: ["systemctl", "reboot"] },
