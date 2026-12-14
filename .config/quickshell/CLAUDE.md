@@ -133,7 +133,10 @@ the current one read from `~/.cache/wal/wal`; applying runs `~/.config/hypr/scri
 `PowerMenu.qml` (bar button) opens the power tab.
 
 **Lock screen (`lock/`, separate config).** A one-shot process: `qs -n -c lock` locks on start
-(`WlSessionLock`, after a PAM start/abort preflight) and quits on unlock. Kept out of `minimal/` on
+(`WlSessionLock`, after a PAM start/abort preflight) and quits on unlock. hypridle's `lock_cmd`
+wraps it in `flock -n $XDG_RUNTIME_DIR/qs-lock.flock`: closing the lid fires two simultaneous
+`loginctl lock-session` (Lid Switch bind + `before_sleep_cmd`), and `-n` alone is not atomic. As a
+second guard, an instance whose lock the compositor hasn't granted within 5 s quits. Kept out of `minimal/` on
 purpose: ext-session-lock keeps the session locked if the client dies, so the lock must not share
 a process with the bar or its hot reloads. `lock/Theme.qml`, `lock/StyledText.qml` and `lock/Glyphs.qml`
 are symlinks to `minimal/`. Caps Lock state: `hyprctl devices -j` (at lock and on each Caps Lock

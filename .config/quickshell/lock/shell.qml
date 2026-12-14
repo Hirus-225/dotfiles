@@ -305,6 +305,24 @@ ShellRoot {
         }
         pam.abort();
         lock.locked = true;
+        grantTimeout.start();
+    }
+
+    // Verrou refusé par le compositeur (un autre client le tient déjà : deux
+    // `loginctl lock-session` simultanés, capot + before_sleep_cmd, passent
+    // tous deux le test non atomique de `qs -n`). Le refus n'émet rien de
+    // visible ici (`secure` reste false) : sans ce minuteur, l'instance
+    // perdante restait en vie indéfiniment et, à cause de `-n`, bloquait
+    // tous les verrouillages suivants.
+    Timer {
+        id: grantTimeout
+        interval: 5000
+        onTriggered: {
+            if (lock.secure) return;
+            console.warn("Lock: verrou non accordé par le compositeur en "
+                         + interval + " ms, abandon");
+            Qt.quit();
+        }
     }
 
     Process {
