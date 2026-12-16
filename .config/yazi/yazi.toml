@@ -1,0 +1,12 @@
+# Yazi : réglages par-dessus le preset. Couleurs : theme.toml (lien vers le
+# fichier généré par ~/.config/hypr/scripts/matugen_apps.py).
+#:schema https://yazi-rs.github.io/schemas/yazi.json
+
+[mgr]
+ratio          = [ 1, 3, 4 ]
+sort_by        = "natural"
+sort_dir_first = true
+linemode       = "size"
+show_hidden    = false
+show_symlink   = true
+title_format   = "Yazi : {cwd}"

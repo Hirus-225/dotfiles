@@ -16,7 +16,16 @@ There is no build or test step.
 
 - `Hyprland --verify-config` — **validate without restarting**. Parses the config and prints `config ok` or the errors. Use this after every edit; it is the only safe check while a session is running.
 - `hyprctl reload` — apply changes to `hyprland.lua` or any `modules/*.lua`. Re-executes the whole Lua config.
-- `hyprlock` — preview the lock screen (`hyprlock.conf`).
+- Lock screen: **Quickshell** (`~/.config/quickshell/lock`), not hyprlock, since 2026-12-13. Every lock path
+  (Super+L, lid, launcher, idle, sleep) goes `loginctl lock-session` → hypridle `lock_cmd = qs -n -c lock`;
+  never call a locker directly. Preview without locking: `QS_LOCK_PREVIEW=1 qs -c lock`.
+  `misc.allow_session_lock_restore = true` (animations.lua) lets a new locker take over if one dies.
+  `hyprlock.conf` is kept as the revert path. Its background is `~/.cache/wal/lock_wallpaper.jpg`,
+  pre-scaled and pre-blurred by `scripts/lock_wallpaper.sh`, which both wallpaper paths call
+  (`set_wallpaper.sh` and waypaper's `post_command`).
+- **DPMS: `hyprctl dispatch dpms on|off` does NOT work with the Lua config** (hyprctl hands the line
+  to `hl.dispatch()`, which fails to parse it). Use `scripts/dpms.sh on|off`, which sends
+  `hl.dsp.dpms({ action = "..." })`. hypridle and the Quickshell lock both go through it.
 - `hyprctl reload && pkill hypridle && hypridle &` — apply `hypridle.conf` changes.
 - Permission changes (`modules/permissions.lua`) require a full Hyprland **restart**, not a reload — they are not applied on the fly.
 
@@ -51,15 +60,23 @@ The authoritative, version-matched API reference is installed locally — prefer
 
 Colors are **not hardcoded** — they come from Pywal, generated from the current wallpaper:
 
-1. `wal -i <wallpaper>` (run at autostart) writes `~/.cache/wal/colors`.
+1. `scripts/set_wallpaper.sh <image>` (Quickshell wallpaper picker; waypaper does the same via its
+   `post_command`) shows it with awww and runs `wal -i <image> -n`, which writes `~/.cache/wal/colors`.
+   At login, autostart runs `wal -R` (restore the last palette, matching what `awww restore` shows),
+   falling back to `od_outrun_wave.png` only without a pywal cache.
 2. `scripts/refresh_colors.sh` reads that palette and writes it **twice**, atomically:
    - `~/.cache/wal/colors-hyprland.lua` — a Lua table, loaded by `modules/colors.lua`.
    - `~/.cache/wal/colors-hyprland.conf` — hyprlang, still `source`d by `hyprlock.conf`.
 3. `modules/colors.lua` loads the Lua table and returns it with a **fallback palette behind a metatable**, so a missing or half-written cache file can never break the config. Consume it with `local colors = require("modules.colors")` then `colors.color1`.
-4. `refresh_colors.sh` then live-reloads every themed component: waybar (`SIGUSR2`), swaync, swayosd-server (killed/relaunched), and `hyprctl reload`.
+4. `refresh_colors.sh` also runs **matugen** on the same wallpaper (`--source-color-index 0 --json hex
+   --dry-run`) and writes `~/.cache/matugen/quickshell.json` atomically — a Material 3 palette read
+   only by the Quickshell bar, which watches the file itself. From it (or from pywal if matugen
+   failed) it also writes `~/.cache/matugen/colors-swaync.css`, the `@define-color md_*` palette
+   that `~/.config/swaync/style.css` imports, so notifications match the bar.
+5. `refresh_colors.sh` then live-reloads every themed component: waybar (`SIGUSR2`), swaync, swayosd-server (killed/relaunched), and `hyprctl reload`.
 
 When changing wallpaper/colors, run `scripts/refresh_colors.sh` rather than reloading Hyprland directly, so all UI components pick up the new palette. Both generated cache files are overwritten on the next Pywal run — never edit them by hand, and never edit the fallback table in `colors.lua` as a way to change colors.
 
 ## External dependencies referenced here
 
-Configs assume these are installed and on PATH: `waybar`, `rofi`, `kitty`, `nautilus`, `swaync`/`swaync-client`, `swayosd-server`/`swayosd-client`, `swayosd-libinput-backend`, `wal` (pywal), `waypaper`, `awww`/`awww-daemon` (wallpaper daemon), `cliphist` + `wl-clipboard`, `grim`/`slurp`, `playerctl`, `brightnessctl`, `hypridle`, `hyprlock`, `hyprpm`, `proton-pass`, `rclone` (mounts gdrive at autostart). Sibling configs live in `~/.config/waybar` and `~/.config/rofi`.
+Configs assume these are installed and on PATH: `waybar`, `rofi`, `kitty`, `yazi`, `thunar`, `swaync`/`swaync-client`, `swayosd-server`/`swayosd-client`, `swayosd-libinput-backend`, `wal` (pywal), `waypaper`, `awww`/`awww-daemon` (wallpaper daemon), `cliphist` + `wl-clipboard`, `grim`/`slurp`, `playerctl`, `brightnessctl`, `hypridle`, `hyprlock`, `hyprpm`, `proton-pass`, `rclone` (mounts gdrive at autostart). Sibling configs live in `~/.config/waybar` and `~/.config/rofi`.

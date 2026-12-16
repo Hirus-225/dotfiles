@@ -64,5 +64,10 @@ hl.config({
     misc = {
         force_default_wallpaper = -1,   -- Set to 0 or 1 to disable the anime mascot wallpapers
         disable_hyprland_logo   = true, -- Désactivé : on utilise awww pour le fond d'écran
+        -- Filet de secours du verrou Quickshell (~/.config/quickshell/lock) :
+        -- si le client de verrouillage meurt, la session reste verrouillée ;
+        -- ceci autorise un NOUVEAU client à reprendre le verrou. Depuis un TTY :
+        --   WAYLAND_DISPLAY=wayland-1 qs -c lock
+        allow_session_lock_restore = true,
     },
 })

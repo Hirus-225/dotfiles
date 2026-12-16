@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<actions>
+<action>
+	<icon>utilities-terminal</icon>
+	<name>Ouvrir un terminal ici</name>
+	<submenu></submenu>
+	<unique-id>1797423308047412-1</unique-id>
+	<command>kitty --directory %f</command>
+	<description>Ouvre kitty dans ce dossier</description>
+	<range></range>
+	<patterns>*</patterns>
+	<startup-notify/>
+	<directories/>
+</action>
+<action>
+	<icon>yazi</icon>
+	<name>Ouvrir dans Yazi</name>
+	<submenu></submenu>
+	<unique-id>1797423308047412-2</unique-id>
+	<command>kitty --class yazi -e yazi %f</command>
+	<description>Ouvre ce dossier (ou le dossier de ce fichier) dans Yazi</description>
+	<range></range>
+	<patterns>*</patterns>
+	<startup-notify/>
+	<directories/>
+	<audio-files/>
+	<image-files/>
+	<other-files/>
+	<text-files/>
+	<video-files/>
+</action>
+</actions>

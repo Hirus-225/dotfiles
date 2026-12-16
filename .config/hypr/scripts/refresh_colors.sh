@@ -65,6 +65,98 @@ printf '}\n' >>"$TMP_LUA"
 mv -f "$TMP" "$HYPR_COLORS"
 mv -f "$TMP_LUA" "$HYPR_COLORS_LUA"
 
+# --- Palette Material pour la barre Quickshell (matugen) ---
+# Pywal reste la source de tout le reste ; seule la barre Quickshell lit cette
+# palette (~/.config/quickshell/minimal/Theme.qml), qui lui donne des rôles
+# nommés (surface, primary, texte sur primary…) au lieu de 16 couleurs brutes.
+# Quickshell surveille le fichier : pas de rechargement à déclencher.
+#
+# --source-color-index 0 : la couleur dominante de l'image. Sans lui, matugen
+# demande de choisir dans un terminal dès que l'image en propose plusieurs, et
+# échoue hors terminal (ce script tourne depuis Hyprland).
+#
+# Même écriture atomique que ci-dessus. En cas d'échec, l'ancien fichier reste
+# en place ; s'il n'y en a jamais eu, la barre utilise la palette pywal.
+MATUGEN_OUT="$HOME/.cache/matugen/quickshell.json"
+WALLPAPER=$(cat "$HOME/.cache/wal/wal" 2>/dev/null)
+if command -v matugen >/dev/null && [ -f "$WALLPAPER" ]; then
+    mkdir -p "$(dirname "$MATUGEN_OUT")"
+    TMP_MAT=$(mktemp "${MATUGEN_OUT}.XXXXXX")
+    if matugen image "$WALLPAPER" --source-color-index 0 --json hex --dry-run -q >"$TMP_MAT" 2>/dev/null \
+        && [ -s "$TMP_MAT" ]; then
+        mv -f "$TMP_MAT" "$MATUGEN_OUT"
+    else
+        rm -f "$TMP_MAT"
+    fi
+fi
+
+# --- Couleurs de swaync, alignées sur la barre Quickshell ---
+# swaync lit ~/.cache/matugen/colors-swaync.css (@import en tête de
+# ~/.config/swaync/style.css) : les mêmes rôles Material que la barre
+# (surface, primary, texte sur primary…), sous forme de @define-color md_*.
+#
+# Repli sur pywal si la palette matugen manque : le fichier doit TOUJOURS
+# exister, sinon l'@import échoue et swaync perd toutes ses couleurs.
+# Écriture atomique (os.replace) comme le reste du script.
+SWAYNC_COLORS="$HOME/.cache/matugen/colors-swaync.css"
+mkdir -p "$(dirname "$SWAYNC_COLORS")"
+python3 -I - "$MATUGEN_OUT" "$HOME/.cache/wal/colors.json" "$SWAYNC_COLORS" <<'PY'
+import json, os, sys, tempfile
+
+mat_path, wal_path, out_path = sys.argv[1:4]
+
+MATERIAL = {
+    "md_surface": "surface",
+    "md_surface_container": "surface_container",
+    "md_surface_container_high": "surface_container_high",
+    "md_on_surface": "on_surface",
+    "md_on_surface_variant": "on_surface_variant",
+    "md_primary": "primary",
+    "md_on_primary": "on_primary",
+    "md_secondary": "secondary",
+    "md_outline_variant": "outline_variant",
+    "md_error": "error",
+    "md_on_error": "on_error",
+}
+
+try:
+    colors = json.load(open(mat_path))["colors"]
+    roles = {name: colors[role]["dark"]["color"] for name, role in MATERIAL.items()}
+    source = "matugen"
+except Exception:
+    wal = json.load(open(wal_path))
+    c, sp = wal["colors"], wal["special"]
+    roles = {
+        "md_surface": sp["background"],
+        "md_surface_container": sp["background"],
+        "md_surface_container_high": c["color8"],
+        "md_on_surface": sp["foreground"],
+        "md_on_surface_variant": c["color7"],
+        "md_primary": c["color4"],
+        "md_on_primary": sp["background"],
+        "md_secondary": c["color5"],
+        "md_outline_variant": c["color8"],
+        "md_error": c["color1"],
+        "md_on_error": sp["background"],
+    }
+    source = "pywal (repli)"
+
+lines = [f"/* Généré par ~/.config/hypr/scripts/refresh_colors.sh ({source}). Ne pas éditer. */"]
+lines += [f"@define-color {name} {value};" for name, value in roles.items()]
+
+fd, tmp = tempfile.mkstemp(dir=os.path.dirname(out_path), prefix=".colors-swaync.")
+with os.fdopen(fd, "w") as f:
+    f.write("\n".join(lines) + "\n")
+os.replace(tmp, out_path)
+PY
+
+# --- Yazi et GTK (Thunar), mêmes rôles Material que la barre ---
+# Écrit yazi-theme.toml (lien ~/.config/yazi/theme.toml) et colors-gtk{3,4}.css
+# (@import dans ~/.config/gtk-{3,4}.0/gtk.css, lus par le thème adw-gtk3).
+# Yazi et les applis GTK relisent leurs couleurs au prochain lancement.
+python3 -I "$HOME/.config/hypr/scripts/matugen_apps.py" \
+    "$MATUGEN_OUT" "$HOME/.cache/wal/colors.json" "$(dirname "$SWAYNC_COLORS")"
+
 # --- Rechargement des composants UI ---
 
 # 1. Waybar

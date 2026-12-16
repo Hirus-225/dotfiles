@@ -8,29 +8,46 @@ local prog = require("modules.my_programs")
 
 local mainMod = "SUPER" -- Touche "Windows"/"Cmd" comme modificateur principal
 
-hl.bind(mainMod .. " + N",           hl.dsp.exec_cmd(prog.fileManager))
-hl.bind(mainMod .. " + SPACE",       hl.dsp.exec_cmd(prog.menu))
-hl.bind(mainMod .. " + P",           hl.dsp.window.pseudo())          -- dwindle
-hl.bind(mainMod .. " + J",           hl.dsp.layout("togglesplit"))    -- dwindle
-hl.bind(mainMod .. " + T",           hl.dsp.exec_cmd(prog.terminal))
-hl.bind(mainMod .. " + Q",           hl.dsp.window.close())
-hl.bind(mainMod .. " + SHIFT + Q",   hl.dsp.exec_cmd("hyprctl kill"))
-hl.bind(mainMod .. " + M",           hl.dsp.exit())
-hl.bind(mainMod .. " + V",           hl.dsp.window.float({ action = "toggle" }))
+hl.bind(mainMod .. " + N", hl.dsp.exec_cmd(prog.fileManager))
+hl.bind(mainMod .. " + SHIFT + N", hl.dsp.exec_cmd(prog.fileManagerGui))
+-- Lanceur Quickshell (~/.config/quickshell/minimal/Launcher.qml), quatre
+-- onglets : applications, presse-papiers, alimentation, fonds d'écran.
+-- Chacun a un repli (Rofi, waypaper) si la barre ne tourne pas : `qs ipc`
+-- échoue alors avec un code non nul.
+local launcher = "qs ipc -c minimal call launcher toggle "
+hl.bind(mainMod .. " + SPACE", hl.dsp.exec_cmd(launcher .. "apps || " .. prog.menu))
+-- Fonds d'écran : onglet du lanceur Quickshell, repli sur waypaper. Les deux
+-- passent par la même chaîne (awww, pywal, refresh_colors, matugen).
+hl.bind(mainMod .. " + W", hl.dsp.exec_cmd(launcher .. "wallpapers || waypaper"))
+hl.bind(mainMod .. " + P", hl.dsp.window.pseudo()) -- dwindle
+hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit")) -- dwindle
+hl.bind(mainMod .. " + T", hl.dsp.exec_cmd(prog.terminal))
+hl.bind(mainMod .. " + Q", hl.dsp.window.close())
+hl.bind(mainMod .. " + SHIFT + Q", hl.dsp.exec_cmd("hyprctl kill"))
+hl.bind(mainMod .. " + M", hl.dsp.exit())
+hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
+-- Épingler / désépingler la fenêtre flottante active (ex. Little Zen)
+hl.bind(mainMod .. " + SHIFT + P", hl.dsp.window.pin({ action = "toggle" }))
 hl.bind(mainMod .. " + SHIFT + Return", hl.dsp.exec_cmd("kitty --class floating_kitty"))
 
-hl.bind(mainMod .. " + SHIFT + Space", hl.dsp.exec_cmd("proton-pass"))
-hl.bind(mainMod .. " + L",           hl.dsp.exec_cmd("hyprlock"))
-hl.bind(mainMod .. " + SHIFT + B",   hl.dsp.exec_cmd("killall waybar && waybar &")) -- Bouton d'urgence barre
-hl.bind(mainMod .. " + W",           hl.dsp.exec_cmd("waypaper"))
-hl.bind(mainMod .. " + R",           hl.dsp.exec_cmd("~/.config/waybar/scripts/launch.sh"))
+hl.bind(mainMod .. " + SHIFT + Space", hl.dsp.exec_cmd("1password --quick-access"))
+-- Tout verrouillage passe par logind → hypridle lock_cmd : un seul point
+-- d'entrée, donc jamais deux clients de verrouillage (NOTES-lockscreen §5).
+hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("loginctl lock-session"))
+-- hl.bind(mainMod .. " + SHIFT + B",   hl.dsp.exec_cmd("killall waybar && waybar &")) -- Bouton d'urgence barre
+-- hl.bind(mainMod .. " + R",           hl.dsp.exec_cmd("~/.config/waybar/scripts/launch.sh"))
 
--- Utilise le style de ton launcher actuel pour le presse-papier
-hl.bind(mainMod .. " + H", hl.dsp.exec_cmd(
-    [[cliphist list | rofi -dmenu -theme ~/.config/rofi/launchers/type-2/style-1.rasi -p "History" | cliphist decode | wl-copy]]
-))
+-- Historique du presse-papiers : onglet du lanceur, repli sur l'ancien Rofi.
+hl.bind(
+	mainMod .. " + H",
+	hl.dsp.exec_cmd(
+		launcher .. "clipboard || "
+			.. [[cliphist list | rofi -dmenu -theme ~/.config/rofi/launchers/type-2/style-1.rasi -p "History" | cliphist decode | wl-copy]]
+	)
+)
 
--- hl.bind(mainMod .. " + Escape", hl.dsp.exec_cmd("/home/zogoue_charles/.local/bin/powermenu.sh"))
+-- Alimentation : onglet du lanceur, repli sur l'ancien powermenu.sh (Rofi).
+hl.bind(mainMod .. " + Escape", hl.dsp.exec_cmd(launcher .. "power || /home/zogoue_charles/.local/bin/powermenu.sh"))
 
 -- Toggle Fullscreen (Mode Focus)
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen(0))
@@ -39,26 +56,26 @@ hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen(0))
 -- Envoie la fenêtre active dans le tiroir caché
 hl.bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special" }))
 -- Affiche/Cache le tiroir (toggle)
-hl.bind(mainMod .. " + S",         hl.dsp.workspace.toggle_special())
+hl.bind(mainMod .. " + S", hl.dsp.workspace.toggle_special())
 
 -- Navigation (Focus)
-hl.bind(mainMod .. " + left",  hl.dsp.focus({ direction = "left" }))
+hl.bind(mainMod .. " + left", hl.dsp.focus({ direction = "left" }))
 hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "right" }))
-hl.bind(mainMod .. " + up",    hl.dsp.focus({ direction = "up" }))
-hl.bind(mainMod .. " + down",  hl.dsp.focus({ direction = "down" }))
+hl.bind(mainMod .. " + up", hl.dsp.focus({ direction = "up" }))
+hl.bind(mainMod .. " + down", hl.dsp.focus({ direction = "down" }))
 
 -- Navigation (Workspaces) + déplacement de fenêtre vers un workspace
 for i = 1, 10 do
-    local key = i % 10 -- 10 est mappé sur la touche 0
-    hl.bind(mainMod .. " + " .. key,           hl.dsp.focus({ workspace = i }))
-    hl.bind(mainMod .. " + SHIFT + " .. key,   hl.dsp.window.move({ workspace = i }))
+	local key = i % 10 -- 10 est mappé sur la touche 0
+	hl.bind(mainMod .. " + " .. key, hl.dsp.focus({ workspace = i }))
+	hl.bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))
 end
 
 -- Switch de workspace avec la molette (ou défilement trackpad + Cmd)
 hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
-hl.bind(mainMod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }))
-hl.bind(mainMod .. " + mouse:272",  hl.dsp.window.drag(),   { mouse = true })
-hl.bind(mainMod .. " + mouse:273",  hl.dsp.window.resize(), { mouse = true })
+hl.bind(mainMod .. " + mouse_up", hl.dsp.focus({ workspace = "e-1" }))
+hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
+hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
 -- Plugins
 -- Les dispatchers de plugins passent désormais par le namespace `hl.plugin`
@@ -70,19 +87,28 @@ hl.bind(mainMod .. " + mouse:273",  hl.dsp.window.resize(), { mouse = true })
 --------------------------------
 
 -- Sélectionner une zone -> Presse-papier (Rapide & intuitif)
-hl.bind("SUPER + C", hl.dsp.exec_cmd(
-    [[grim -g "$(slurp)" - | wl-copy && notify-send -t 2000 "Capture d'écran" "Zone copiée dans le presse-papier"]]
-))
+hl.bind(
+	"SUPER + C",
+	hl.dsp.exec_cmd(
+		[[grim -g "$(slurp)" - | wl-copy && notify-send -t 2000 "Capture d'écran" "Zone copiée dans le presse-papier"]]
+	)
+)
 
 -- Tout l'écran -> Presse-papier
-hl.bind("SUPER + SHIFT + C", hl.dsp.exec_cmd(
-    [[grim - | wl-copy && notify-send -t 2000 "Capture d'écran" "Écran copié dans le presse-papier"]]
-))
+hl.bind(
+	"SUPER + SHIFT + C",
+	hl.dsp.exec_cmd(
+		[[grim - | wl-copy && notify-send -t 2000 "Capture d'écran" "Écran copié dans le presse-papier"]]
+	)
+)
 
 -- Sélectionner une zone -> Enregistrer dans ~/Images (Archive)
-hl.bind("SUPER + CONTROL + C", hl.dsp.exec_cmd(
-    [[f="$HOME/Images/$(date +'%Y-%m-%d_%Hh%Mm%Ss').png"; grim -g "$(slurp)" "$f" && notify-send -t 2500 "Capture d'écran" "Enregistrée : $f"]]
-))
+hl.bind(
+	"SUPER + CONTROL + C",
+	hl.dsp.exec_cmd(
+		[[f="$HOME/Images/$(date +'%Y-%m-%d_%Hh%Mm%Ss').png"; grim -g "$(slurp)" "$f" && notify-send -t 2500 "Capture d'écran" "Enregistrée : $f"]]
+	)
+)
 
 -- Verrouiller quand on ferme le capot
-hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd("hyprlock"), { locked = true })
+hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd("loginctl lock-session"), { locked = true })
