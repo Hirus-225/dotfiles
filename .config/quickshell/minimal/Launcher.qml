@@ -1,8 +1,10 @@
 pragma Singleton
 
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import QtQuick
+import "Emoji.js" as EmojiData
 
 // Le lanceur : état, sources de données et actions. La fenêtre elle-même est
 // LauncherPopup.qml, une bulle Popup ouverte par Bar.qml sur l'écran qui a le
@@ -10,22 +12,35 @@ import QtQuick
 // naître et mourir à chaque ouverture sans rien perdre (historique d'usage,
 // onglet demandé).
 //
-// Quatre onglets, qui remplacent Rofi et waypaper :
+// Cinq onglets, dont quatre remplacent Rofi et waypaper :
 //   apps       — applications installées (fichiers .desktop) ;
 //   clipboard  — historique cliphist ;
 //   power      — verrouiller, déconnexion, veille, redémarrer, éteindre ;
-//   wallpapers — fonds d'écran de ~/Images/Wallpapers, en grille.
+//   wallpapers — fonds d'écran de ~/Images/Wallpapers, en grille ;
+//   settings   — audio, écrans, énergie (SettingsView.qml, Settings.qml).
 //
 // Ouvert par IPC depuis les raccourcis Hyprland (raccourcis-clavier.lua) :
-//   qs ipc -c minimal call launcher toggle apps|clipboard|power|wallpapers
+//   qs ipc -c minimal call launcher toggle|open apps|clipboard|power|wallpapers|settings
 // et par le bouton d'extinction de la barre (PowerMenu.qml).
 Singleton {
     id: root
 
-    readonly property var tabs: ["apps", "clipboard", "power", "wallpapers"]
+    readonly property var tabs: ["apps", "clipboard", "power", "wallpapers", "settings"]
 
     property bool open: false
     property string tab: "apps"
+
+    // L'écran du lanceur, figé à l'OUVERTURE (le moniteur qui avait le focus).
+    // Suivre le focus en continu le faisait fermer puis renaître sur l'autre
+    // écran dès que la souris y passait. null = moniteur inconnu (démarrage de
+    // Hyprland) : toutes les barres se portent alors candidates (Bar.qml).
+    property var monitor: null
+
+    // Écran débranché lanceur ouvert : plus aucune bulle pour recevoir
+    // closeRequested, et `open` resterait vrai pour toujours.
+    readonly property bool monitorGone:
+        root.monitor !== null && Hyprland.monitors.values.indexOf(root.monitor) === -1
+    onMonitorGoneChanged: if (root.monitorGone) root.open = false
 
     // La bulle écoute ce signal pour jouer son animation de sortie ; elle remet
     // `open` à false une fois refermée (Bar.qml, onDismissed).
@@ -33,6 +48,7 @@ Singleton {
 
     function show(t: string): void {
         root.tab = root.tabs.indexOf(t) !== -1 ? t : "apps";
+        if (!root.open) root.monitor = Hyprland.focusedMonitor;
         root.open = true;
     }
 
@@ -51,7 +67,9 @@ Singleton {
         target: "launcher"
 
         function toggle(tab: string): void { root.toggle(tab); }
-        function show(tab: string): void { root.show(tab); }
+        // `open` et pas `show` : le CLI lit `show` comme sa propre sous-commande
+        // (`qs ipc show`) et refuse l'argument qui suit.
+        function open(tab: string): void { root.show(tab); }
         function hide(): void { root.hide(); }
     }
 
@@ -175,6 +193,103 @@ Singleton {
 
     function runPower(action): void {
         if (action) Quickshell.execDetached(action.command);
+    }
+
+    // --- Copie de texte -----------------------------------------------------------
+    // Résultat de calcul, emoji : passés à wl-copy sur stdin par $1, détaché
+    // pour qu'une bulle qui se referme ne tue pas la copie.
+    function copyText(text: string): void {
+        Quickshell.execDetached(["sh", "-c", 'printf "%s" "$1" | wl-copy', "sh", text]);
+    }
+
+    // --- Calculatrice --------------------------------------------------------------
+    // Évaluateur maison (descente récursive) : jamais d'eval() sur ce que
+    // l'utilisateur tape. Accepte + - * / % ^, parenthèses, la virgule
+    // décimale, pi, e, sqrt(), et les fonctions trigonométriques en radians.
+    // Renvoie null si la saisie n'est pas un calcul (un nom d'application,
+    // un nombre seul…).
+    function calc(input: string): var {
+        const src = input.trim().replace(/^=/, "").replace(/,/g, ".").replace(/×/g, "*").replace(/÷/g, "/");
+        if (!/[\d)]\s*[-+*/%^]|[a-z]+\s*\(|^\s*(pi|e)\s*$/i.test(src)) return null;
+
+        let i = 0;
+        const peek = () => { while (src[i] === " ") i++; return src[i]; };
+        const fns = { sqrt: Math.sqrt, sin: Math.sin, cos: Math.cos, tan: Math.tan,
+                      ln: Math.log, log: Math.log10, abs: Math.abs, round: Math.round };
+
+        function primary() {
+            const c = peek();
+            if (c === "(") { i++; const v = expr(); if (peek() !== ")") throw 0; i++; return v; }
+            if (c === "-") { i++; return -factor(); }
+            if (c === "+") { i++; return factor(); }
+            const num = /^\d+(\.\d+)?|^\.\d+/.exec(src.slice(i));
+            if (num) { i += num[0].length; return parseFloat(num[0]); }
+            const id = /^[a-z]+/i.exec(src.slice(i));
+            if (id) {
+                const name = id[0].toLowerCase();
+                i += id[0].length;
+                if (name === "pi") return Math.PI;
+                if (name === "e") return Math.E;
+                if (fns[name] && peek() === "(") return fns[name](primary());
+            }
+            throw 0;
+        }
+        function factor() {
+            const b = primary();
+            if (peek() === "^") { i++; return Math.pow(b, factor()); }
+            return b;
+        }
+        function term() {
+            let v = factor();
+            for (;;) {
+                const c = peek();
+                if (c === "*") { i++; v *= factor(); }
+                else if (c === "/") { i++; v /= factor(); }
+                else if (c === "%") { i++; v %= factor(); }
+                else return v;
+            }
+        }
+        function expr() {
+            let v = term();
+            for (;;) {
+                const c = peek();
+                if (c === "+") { i++; v += term(); }
+                else if (c === "-") { i++; v -= term(); }
+                else return v;
+            }
+        }
+
+        try {
+            const v = expr();
+            if (peek() !== undefined || !isFinite(v)) return null;
+            // 12 chiffres significatifs : 0.1 + 0.2 affiche 0,3.
+            return String(parseFloat(v.toPrecision(12)));
+        } catch (e) {
+            return null;
+        }
+    }
+
+    // --- Emoji ---------------------------------------------------------------------
+    // [{ char, name, keys }], depuis Emoji.js.
+    readonly property var emoji: EmojiData.list.map(e => ({ char: e[0], name: e[1], keys: e[2] }))
+
+    // --- Outils (captures d'écran) -------------------------------------------------
+    // Mêmes commandes que les raccourcis de raccourcis-clavier.lua. Le délai
+    // laisse à la bulle le temps de disparaître avant la capture.
+    readonly property var tools: [
+        { id: "shot-area", label: "Capture d'une zone", subtitle: "Copiée dans le presse-papiers",
+          keys: "capture ecran screenshot zone selection", glyph: "\u{F019E}",
+          command: ["sh", "-c", 'sleep 0.4; grim -g "$(slurp)" - | wl-copy && notify-send -t 2000 "Capture d\'écran" "Zone copiée dans le presse-papiers"'] },
+        { id: "shot-screen", label: "Capture de l'écran", subtitle: "Copiée dans le presse-papiers",
+          keys: "capture ecran screenshot plein", glyph: "\u{F0E51}",
+          command: ["sh", "-c", 'sleep 0.4; grim - | wl-copy && notify-send -t 2000 "Capture d\'écran" "Écran copié dans le presse-papiers"'] },
+        { id: "shot-file", label: "Capture d'une zone vers un fichier", subtitle: "Enregistrée dans ~/Images",
+          keys: "capture ecran screenshot zone fichier enregistrer", glyph: "\u{F0100}",
+          command: ["sh", "-c", 'sleep 0.4; f="$HOME/Images/$(date +%Y-%m-%d_%Hh%Mm%Ss).png"; grim -g "$(slurp)" "$f" && notify-send -t 2500 "Capture d\'écran" "Enregistrée : $f"'] }
+    ]
+
+    function runTool(tool): void {
+        if (tool) Quickshell.execDetached(tool.command);
     }
 
     // --- Fonds d'écran ------------------------------------------------------------

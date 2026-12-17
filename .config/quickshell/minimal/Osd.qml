@@ -4,28 +4,36 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 
-// État de l'OSD (volume, luminosité, rétroéclairage du clavier). Un singleton
+// État de l'OSD (volume, luminosité, rétroéclairage du clavier, verrouillage
+// majuscule). Un singleton
 // et pas un état par barre : la détection et le minuteur n'existent qu'une
 // fois, chaque îlot (un par écran, Island.qml) ne fait qu'afficher.
 //
-// Il REMPLACE SwayOSD pour ces trois réglages (les touches passent par wpctl
-// et brightnessctl, voir ~/.config/hypr/modules/media-controls.lua). SwayOSD
-// reste lancé pour le seul verrouillage majuscule.
+// Il REMPLACE SwayOSD, qui n'est plus lancé (les touches passent par wpctl
+// et brightnessctl, voir ~/.config/hypr/modules/media-controls.lua).
 //
 // Détection :
 //   volume     — signaux de PwNodeAudio, quelle que soit la source du
 //                changement (touches, molette sur la bulle, pavucontrol…) ;
 //   luminosité — la FileView sysfs de Services, qui suit déjà les touches Fn ;
 //   clavier    — pas de signal exploitable sur la LED : le script des touches
-//                appelle `qs -c minimal ipc call osd keyboard <0..1>`.
+//                appelle `qs -c minimal ipc call osd keyboard <0..1>` ;
+//   majuscules — Quickshell ne voit pas l'état du clavier : un bind sur Caps
+//                Lock appelle `… call osd capslock true|false`
+//                (~/.config/hypr/scripts/capslock_osd.sh).
 Singleton {
     id: root
 
-    // "" = pas d'OSD, sinon "volume", "brightness" ou "keyboard".
+    // "" = pas d'OSD, sinon "volume", "brightness", "keyboard" ou "capslock".
     property string kind: ""
     readonly property bool shown: root.kind !== ""
 
     property real keyboardValue: 0
+    property bool capsLock: false
+
+    // Le verrouillage majuscule est un état, pas une valeur : l'îlot montre un
+    // libellé au lieu de la jauge.
+    readonly property bool isState: root.kind === "capslock"
 
     readonly property real value:
           root.kind === "volume"     ? (Services.audio?.volume ?? 0)
@@ -40,6 +48,7 @@ Singleton {
             ? Glyphs.volume(Services.audio !== null, root.muted, Math.round(root.value * 100))
         : root.kind === "brightness" ? Glyphs.brightness
         : root.kind === "keyboard"   ? Glyphs.keyboard
+        : root.kind === "capslock"   ? Glyphs.capsLock
                                      : ""
 
     // Durée d'affichage après le DERNIER changement : une rafale de touches
@@ -94,6 +103,12 @@ Singleton {
         function keyboard(value: real): void {
             root.keyboardValue = Math.max(0, Math.min(1, value));
             root.show("keyboard");
+        }
+
+        // Appelé par ~/.config/hypr/scripts/capslock_osd.sh.
+        function capslock(on: bool): void {
+            root.capsLock = on;
+            root.show("capslock");
         }
     }
 }

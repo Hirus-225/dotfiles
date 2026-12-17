@@ -4,7 +4,7 @@ import QtQuick
 // et le point d'entrée du centre de contrôle.
 //
 // La cloche est la SEULE zone de la bulle qui n'ouvre pas le centre de
-// contrôle : elle ouvre le centre de notifications de swaync. Elle est donc
+// contrôle : elle ouvre le centre de notifications (NotificationCenter.qml). Elle est donc
 // traitée comme le chevron du Toggle — une seconde MouseArea déclarée après la
 // première, et un trait posé exactement sur sa frontière pour que l'affordance
 // et la cible coïncident au pixel.
@@ -27,6 +27,8 @@ Rectangle {
     id: root
 
     signal clicked()
+    // La cloche : ouvre le centre de notifications (Bar.qml décide comment).
+    signal bellClicked()
 
     implicitWidth: icons.implicitWidth + 18
     implicitHeight: Theme.pillHeight
@@ -88,23 +90,21 @@ Rectangle {
     // --- Ce que tint() veut dire pour une cloche ----------------------------
     // Même exercice que pour le volume : les trois niveaux gardent le sens le
     // plus proche de leur sens d'origine.
-    //   indisponible (0,22) — swaync n'est pas là. On ne sait rien, et ne pas
-    //                         savoir n'est pas « zéro notification » : le
-    //                         nombre disparaît en même temps que la teinte.
+    //   (plus de cas « indisponible » : le serveur est ce shell lui-même.)
     //   éteint       (0,45) — DND actif. Le glyphe barré le dit déjà ; la
     //                         teinte évite d'avoir à distinguer deux dessins
     //                         de cloche du coin de l'œil.
     //   allumé     (accent) — les notifications passent.
-    readonly property bool notifOn: Services.swayncAvailable && !Services.dndEnabled
+    readonly property bool notifOn: !Notifs.dnd
 
     readonly property string bellGlyph:
-        Services.dndEnabled ? "\u{F009B}"   // md-bell_off
+        Notifs.dnd ? "\u{F009B}"   // md-bell_off
                             : "\u{F009A}"  // md-bell
 
     // Au-delà de 99 le nombre exact n'apprend plus rien et coûterait une
     // quatrième colonne.
     readonly property string badge:
-        Services.notifCount > 99 ? "99+" : String(Services.notifCount)
+        Notifs.count > 99 ? "99+" : String(Notifs.count)
 
     Row {
         id: icons
@@ -113,7 +113,7 @@ Rectangle {
         spacing: 10
 
         // La cloche et son nombre forment UN objet : c'est ce groupe, et lui
-        // seul, qui ouvre swaync. Même largeur figée que le volume, et pour la
+        // seul, qui ouvre le centre de notifications. Même largeur figée que le volume, et pour la
         // même raison — la bulle est ancrée à droite, deux dessins de cloche
         // de chasse différente feraient sauter son bord gauche à chaque
         // bascule du DND.
@@ -127,7 +127,7 @@ Rectangle {
                 horizontalAlignment: Text.AlignHCenter
 
                 text: root.bellGlyph
-                color: root.tint(Services.swayncAvailable, root.notifOn)
+                color: root.tint(true, root.notifOn)
 
                 Behavior on color { ColorAnimation { duration: 150 } }
             }
@@ -137,10 +137,10 @@ Rectangle {
             // un vrai changement d'état. Ce n'est pas le même cas que le
             // glyphe de volume, qui changeait de chasse sans rien dire de neuf.
             StyledText {
-                visible: Services.swayncAvailable && Services.notifCount > 0
+                visible: Notifs.count > 0
 
                 text: root.badge
-                color: root.tint(Services.swayncAvailable, root.notifOn)
+                color: root.tint(true, root.notifOn)
 
                 Behavior on color { ColorAnimation { duration: 150 } }
             }
@@ -289,12 +289,6 @@ Rectangle {
     // deux sont des propriétés, donc la liaison se réévalue : la cible suit le
     // trait sans qu'on ait à y penser.
     //
-    // Elle reste activée même swaync absent, exactement comme la bande d'un
-    // chevron grisé : désactivée, une MouseArea est transparente aux
-    // événements, le clic tomberait sur la zone générale dessous et viser une
-    // cloche éteinte ouvrirait le centre de contrôle. Elle absorbe donc le
-    // clic et ne fait rien.
-    //
     // La molette y est répétée : sans ça, le geste de volume mourrait sur la
     // largeur de la cloche. La bulle reste un seul objet pour la molette,
     // elle n'est coupée en deux que pour le clic.
@@ -317,9 +311,7 @@ Rectangle {
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton
 
-        onClicked: {
-            if (Services.swayncAvailable) Services.toggleNotificationCenter();
-        }
+        onClicked: root.bellClicked()
         onWheel: event => root.applyWheel(event.angleDelta.y)
     }
 }

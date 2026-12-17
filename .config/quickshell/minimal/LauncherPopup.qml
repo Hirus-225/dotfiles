@@ -10,7 +10,8 @@ import QtQuick
 // l'ouverture :
 //   ↑ ↓ / Pg↑ Pg↓  sélection          Entrée     ouvrir / copier / exécuter
 //   ← →            (grille des fonds d'écran) image voisine
-//   Tab / Maj+Tab  onglet suivant     Ctrl+1..4  onglet direct
+//   ← →            (paramètres) régler la ligne sélectionnée
+//   Tab / Maj+Tab  onglet suivant     Ctrl+1..5  onglet direct
 //   Maj+Suppr      effacer l'entrée du presse-papiers sélectionnée
 //   Échap          fermer
 Popup {
@@ -26,14 +27,20 @@ Popup {
     readonly property int rowHeight: 44
     readonly property int maxRows: 8
 
-    bubbleWidth: 640
+    bubbleWidth: 720
     bubbleHeight: content.implicitHeight + 2 * root.pad
 
-    // L'onglet des fonds d'écran est une GRILLE de miniatures, les trois autres
-    // une liste. Tout ce qui déplace ou lit la sélection passe par `view`, qui
-    // désigne celle des deux qui est affichée.
+    // L'onglet des fonds d'écran est une GRILLE de miniatures, celui des
+    // paramètres sa propre liste (SettingsView), les trois autres une liste.
+    // Tout ce qui déplace ou lit la sélection passe par `view`, qui désigne
+    // celle qui est affichée.
     readonly property bool gridMode: Launcher.tab === "wallpapers"
-    readonly property var view: root.gridMode ? grid : list
+    readonly property bool settingsMode: Launcher.tab === "settings"
+    readonly property var view: root.gridMode ? grid : root.settingsMode ? root.settings : list
+
+    // La vue des paramètres n'existe que sur son onglet (Loader plus bas) :
+    // l'ouverture la plus fréquente, Super+Espace, ne la construit pas.
+    readonly property var settings: settingsLoader.item
     readonly property int columns: 3
 
     // --- État local ---------------------------------------------------------------
@@ -50,6 +57,7 @@ Popup {
         list.currentIndex = 0;
         grid.currentIndex = 0;
         if (Launcher.tab === "clipboard") Launcher.refreshClipboard();
+        if (Launcher.tab === "settings") Settings.refreshMonitors();
         if (Launcher.tab === "wallpapers") Launcher.refreshWallpapers();
     }
 
@@ -103,11 +111,7 @@ Popup {
         return -1;
     }
 
-    function iconFor(icon: string): string {
-        if (!icon) return "";
-        if (icon.startsWith("/")) return "file://" + icon;
-        return Quickshell.iconPath(icon, true);   // "" si le thème ne l'a pas
-    }
+    function iconFor(icon: string): string { return AppIcons.forIcon(icon); }
 
     // Une seule forme de ligne pour les trois onglets : le délégué n'a pas à
     // savoir d'où vient ce qu'il affiche.
@@ -115,6 +119,48 @@ Popup {
         const q = root.norm(root.query.trim());
 
         if (Launcher.tab === "apps") {
+            // « :mot » — emoji, rien d'autre.
+            if (root.query.trim().startsWith(":")) {
+                const eq = root.norm(root.query.trim().slice(1));
+                return Launcher.emoji
+                    .filter(e => !eq || root.norm(e.name + " " + e.keys).includes(eq))
+                    .slice(0, 80)
+                    .map(e => ({
+                        kind: "emoji",
+                        title: e.name,
+                        subtitle: "",
+                        icon: "",
+                        glyph: e.char,
+                        text: e.char
+                    }));
+            }
+
+            const head = [];
+
+            // Un calcul : son résultat d'abord, Entrée le copie.
+            const result = Launcher.calc(root.query);
+            if (result !== null) head.push({
+                kind: "calc",
+                title: "= " + result.replace(".", ","),
+                subtitle: "Entrée : copier le résultat",
+                icon: "",
+                glyph: "\u{F00EC}",   // md-calculator
+                text: result
+            });
+
+            // Les captures d'écran, dès que la recherche les nomme.
+            if (q.length >= 3) for (const t of Launcher.tools) {
+                if (!root.norm(t.label + " " + t.keys).includes(q)) continue;
+                head.push({
+                    kind: "tool",
+                    title: t.label,
+                    subtitle: t.subtitle,
+                    icon: "",
+                    glyph: t.glyph,
+                    tool: t
+                });
+            }
+
             const usage = Launcher.usage;
             const scored = [];
             for (const e of Launcher.apps) {
@@ -123,14 +169,14 @@ Popup {
             }
             // Pertinence, puis fréquence d'usage, puis ordre alphabétique.
             scored.sort((a, b) => b.s - a.s || b.n - a.n || a.e.name.localeCompare(b.e.name));
-            return scored.slice(0, 60).map(x => ({
+            return head.concat(scored.slice(0, 60).map(x => ({
                 kind: "app",
                 title: x.e.name,
                 subtitle: x.e.genericName || x.e.comment || "",
                 icon: root.iconFor(x.e.icon),
                 glyph: x.e.name.charAt(0).toUpperCase(),
                 entry: x.e
-            }));
+            })));
         }
 
         if (Launcher.tab === "clipboard") {
@@ -165,6 +211,8 @@ Popup {
                 }));
         }
 
+        if (Launcher.tab === "settings") return [];   // SettingsView a ses propres lignes
+
         return Launcher.powerActions
             .filter(a => !q || root.norm(a.label).includes(q))
             .map(a => ({
@@ -188,6 +236,12 @@ Popup {
         } else if (it.kind === "clip") {
             Launcher.copyClip(it.line);
             root.close();
+        } else if (it.kind === "calc" || it.kind === "emoji") {
+            Launcher.copyText(it.text);
+            root.close();
+        } else if (it.kind === "tool") {
+            root.close();
+            Launcher.runTool(it.tool);
         } else if (it.kind === "wall") {
             Launcher.setWallpaper(it.path);
             root.close();
@@ -204,6 +258,7 @@ Popup {
 
     function move(d: int): void {
         const v = root.view;
+        if (!v) return;
         if (v.count === 0) return;
         v.currentIndex = Math.max(0, Math.min(v.count - 1, v.currentIndex + d));
         root.confirming = "";
@@ -242,7 +297,8 @@ Popup {
                     { id: "apps",      label: "Applications",   glyph: "\u{F003B}" },   // md-apps
                     { id: "clipboard", label: "Presse-papiers", glyph: "\u{F0147}" },   // md-clipboard
                     { id: "power",     label: "Alimentation",   glyph: "\u{F0425}" },   // md-power
-                    { id: "wallpapers", label: "Fonds d'écran", glyph: "\u{F0E09}" }    // md-wallpaper
+                    { id: "wallpapers", label: "Fonds d'écran", glyph: "\u{F0E09}" },   // md-wallpaper
+                    { id: "settings",  label: "Paramètres",     glyph: "\u{F0493}" }    // md-cog
                 ]
 
                 Rectangle {
@@ -251,7 +307,7 @@ Popup {
                     required property var modelData
                     readonly property bool current: Launcher.tab === modelData.id
 
-                    width: (tabRow.width - 3 * tabRow.spacing) / 4
+                    width: (tabRow.width - 4 * tabRow.spacing) / 5
                     height: 32
                     radius: height / 2
 
@@ -331,7 +387,7 @@ Popup {
                 onTextChanged: {
                     root.query = text;
                     root.confirming = "";
-                    root.view.currentIndex = 0;
+                    if (root.view) root.view.currentIndex = 0;
                 }
 
                 Keys.onPressed: event => {
@@ -346,14 +402,18 @@ Popup {
                     else if (event.key === Qt.Key_Up)          root.move(-step);
                     else if (root.gridMode && event.key === Qt.Key_Right) root.move(1);
                     else if (root.gridMode && event.key === Qt.Key_Left)  root.move(-1);
+                    else if (root.settingsMode && event.key === Qt.Key_Right) root.settings?.adjust(1);
+                    else if (root.settingsMode && event.key === Qt.Key_Left)  root.settings?.adjust(-1);
                     else if (event.key === Qt.Key_PageDown)    root.move(root.maxRows * step);
                     else if (event.key === Qt.Key_PageUp)      root.move(-root.maxRows * step);
+                    else if (root.settingsMode && (event.key === Qt.Key_Return
+                          || event.key === Qt.Key_Enter))      root.settings?.activate();
                     else if (event.key === Qt.Key_Return
                           || event.key === Qt.Key_Enter)       root.activate(root.view.currentIndex);
                     else if (event.key === Qt.Key_Tab)         root.cycleTab(1);
                     else if (event.key === Qt.Key_Backtab)     root.cycleTab(-1);
                     else if (event.key === Qt.Key_Escape)      root.close();
-                    else if (ctrl && event.key >= Qt.Key_1 && event.key <= Qt.Key_4)
+                    else if (ctrl && event.key >= Qt.Key_1 && event.key <= Qt.Key_5)
                         Launcher.tab = Launcher.tabs[event.key - Qt.Key_1];
                     else if (shift && event.key === Qt.Key_Delete
                              && Launcher.tab === "clipboard")  root.deleteSelected();
@@ -365,9 +425,10 @@ Popup {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: search.text === ""
 
-                    text: Launcher.tab === "apps"      ? "Rechercher une application…"
+                    text: Launcher.tab === "apps"      ? "Application, calcul, « capture », ou :emoji…"
                         : Launcher.tab === "clipboard" ? "Rechercher dans l'historique…"
                         : Launcher.tab === "wallpapers" ? "Rechercher un fond d'écran…"
+                        : Launcher.tab === "settings"   ? "Rechercher un réglage…"
                                                        : "Filtrer…"
                     color: Theme.fgDim
                     font.pixelSize: Theme.fontSize + 1
@@ -384,13 +445,13 @@ Popup {
 
             width: parent.width
             height: root.rowHeight * Math.max(1, Math.min(count, root.maxRows))
-            visible: !root.gridMode
+            visible: !root.gridMode && !root.settingsMode
 
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             keyNavigationEnabled: false   // le champ de recherche s'en charge
 
-            model: root.gridMode ? [] : root.items
+            model: root.gridMode || root.settingsMode ? [] : root.items
 
             highlightMoveDuration: 120
             highlight: Rectangle {
@@ -438,7 +499,7 @@ Popup {
                         anchors.centerIn: parent
                         visible: row.modelData.icon === ""
                         text: row.modelData.glyph
-                        font.pixelSize: Theme.fontSize + 4
+                        font.pixelSize: row.modelData.kind === "emoji" ? 22 : Theme.fontSize + 4
                         color: row.armed    ? Theme.alert
                              : row.selected ? Theme.accent
                                             : Theme.fgSecondary
@@ -553,7 +614,9 @@ Popup {
                     // images, qui arrivent une à une.
                     Image {
                         anchors.fill: parent
-                        source: "file://" + cell.modelData.path
+                        // Au changement d'onglet, la grille reçoit un instant les
+                        // lignes de l'onglet quitté, sans chemin.
+                        source: cell.modelData.path ? "file://" + cell.modelData.path : ""
                         sourceSize.width: thumb.width * 2
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
@@ -620,13 +683,28 @@ Popup {
             }
         }
 
+        // Paramètres ------------------------------------------------------------------
+        Loader {
+            id: settingsLoader
+
+            width: parent.width
+            active: root.settingsMode
+            visible: active
+
+            sourceComponent: SettingsView {
+                rowHeight: root.rowHeight
+                query: root.query
+            }
+        }
+
         // Aide -----------------------------------------------------------------------
         StyledText {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
 
-            text: (root.gridMode ? "←↑↓→" : "↑↓") + " naviguer · Entrée "
+            text: root.settingsMode ? "↑↓ naviguer · ←→ régler · Entrée valider · Tab onglet · Échap fermer"
+                : (root.gridMode ? "←↑↓→" : "↑↓") + " naviguer · Entrée "
                 + (Launcher.tab === "apps"       ? "ouvrir"
                  : Launcher.tab === "clipboard"  ? "copier"
                  : Launcher.tab === "wallpapers" ? "appliquer"

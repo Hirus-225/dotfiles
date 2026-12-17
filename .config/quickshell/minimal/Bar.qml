@@ -31,6 +31,13 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.namespace: "quickshell-bar"
 
+    // Caféine (Services.caffeine) : le protocole idle-inhibit exige une
+    // surface visible ; chaque barre en porte un, tous liés au même état.
+    IdleInhibitor {
+        window: root
+        enabled: Services.caffeine
+    }
+
     // Écart entre deux pastilles, et entre une pastille et le bord de l'écran.
     readonly property int gap: 8
 
@@ -116,6 +123,7 @@ PanelWindow {
         anchors.rightMargin: root.gap
 
         onClicked: controlCenter.active = true
+        onBellClicked: notificationCenter.active = true
     }
 
     // Batterie et extinction partagent une pastille : l'état de la machine et
@@ -123,14 +131,46 @@ PanelWindow {
     // encore prêt, ou pas de batterie) : la Row l'ignore, la pastille se
     // resserre sur le bouton seul.
     //
-    // PowerMenu n'émet rien et n'ouvre aucune fenêtre Quickshell : il lance
-    // un Rofi, hors de ce shell.
+    // PowerMenu n'émet rien vers ce fichier : il ouvre directement l'onglet
+    // « Alimentation » du lanceur (Launcher.toggle("power")).
     Pill {
         id: systemPill
 
         anchors.verticalCenter: parent.verticalCenter
         anchors.right: parent.right
         anchors.rightMargin: root.gap
+
+        // Confidentialité : micro en cours d'utilisation, écran partagé.
+        // Couleur d'alerte : ce sont les deux choses qu'on doit remarquer.
+        StyledText {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: Services.micInUse
+            text: Glyphs.mic
+            color: Theme.alert
+        }
+        StyledText {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: Services.screenShared
+            text: Glyphs.screenShare
+            color: Theme.alert
+        }
+
+        // Disposition du clavier en cours (le clavier interne est en US,
+        // le clavier USB en FR).
+        StyledText {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: text !== ""
+            text: Services.keymapShort
+            color: Theme.fgSecondary
+        }
+
+        // Rappel discret : la mise en veille est suspendue.
+        StyledText {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: Services.caffeine
+            text: Glyphs.caffeine
+            color: Theme.accent
+        }
 
         Battery {
             anchors.verticalCenter: parent.verticalCenter
@@ -186,6 +226,19 @@ PanelWindow {
     // Comme le centre de contrôle : tant que `active` vaut false, rien du
     // calendrier n'existe — ni fenêtre, ni surface Wayland, ni MonthGrid, ni
     // les 42 delegates de sa grille. Une instance par écran.
+    // Centre de notifications : ouvert par la cloche, même motif que le
+    // centre de contrôle (rien n'existe tant qu'il est fermé).
+    LazyLoader {
+        id: notificationCenter
+
+        active: false
+
+        NotificationCenter {
+            screen: root.screen
+            onDismissed: notificationCenter.active = false
+        }
+    }
+
     LazyLoader {
         id: calendar
 
@@ -220,14 +273,33 @@ PanelWindow {
     // Quatrième fenêtre : le lanceur (LauncherPopup.qml). Contrairement aux
     // trois autres, son état vit dans un singleton (Launcher.qml) : il s'ouvre
     // par IPC depuis un raccourci clavier, sans clic dans une barre précise.
-    // Il naît donc sur l'écran qui a le FOCUS, et un seul à la fois.
+    // Il naît donc sur l'écran qui avait le FOCUS à l'ouverture
+    // (Launcher.monitor), et y reste.
     //
     // Sans moniteur focalisé connu (démarrage de Hyprland), toutes les barres
     // se portent candidates plutôt qu'aucune : mieux vaut un lanceur par
     // écran qu'un raccourci sans effet.
     readonly property bool hasFocus:
-        Hyprland.focusedMonitor === null
-        || Hyprland.focusedMonitor === Hyprland.monitorFor(root.screen)
+        Launcher.monitor === null
+        || Launcher.monitor === Hyprland.monitorFor(root.screen)
+
+    // Ouverture au clavier (Panels.qml) : seule la barre de l'écran focalisé
+    // répond. Ouvert, un second appel referme par l'animation de sortie.
+    readonly property bool isFocusedScreen:
+        Hyprland.focusedMonitor === Hyprland.monitorFor(root.screen)
+
+    function togglePanel(loader: LazyLoader): void {
+        if (!root.isFocusedScreen) return;
+        if (loader.active && loader.item) loader.item.close();
+        else loader.active = true;
+    }
+
+    Connections {
+        target: Panels
+        function onControlCenterRequested() { root.togglePanel(controlCenter); }
+        function onCalendarRequested() { root.togglePanel(calendar); }
+        function onNotificationsRequested() { root.togglePanel(notificationCenter); }
+    }
 
     LazyLoader {
         active: Launcher.open && root.hasFocus

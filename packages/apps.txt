@@ -1,0 +1,46 @@
+# Applications et outils du quotidien (dépôts officiels).
+# Installés par défaut ; --no-apps pour les sauter.
+
+# Terminal et shell
+zsh
+zsh-autosuggestions
+zsh-history-substring-search
+zsh-syntax-highlighting
+starship
+atuin
+zoxide
+eza
+fastfetch
+btop
+neovim
+tldr
+ncdu
+duf
+
+# Développement
+git
+github-cli
+base-devel
+nodejs
+npm
+rustup
+meld
+
+# Bureautique, médias, communication
+anki
+obs-studio
+mpv
+loupe
+evince
+gnome-calculator
+gnome-disk-utility
+telegram-desktop
+discord
+chromium
+
+# Système et virtualisation
+timeshift
+virt-manager
+qemu-desktop
+libvirt
+gnome-boxes

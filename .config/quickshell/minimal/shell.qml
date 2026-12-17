@@ -13,6 +13,7 @@ ShellRoot {
 
             Bar { modelData: perScreen.modelData }
             ScreenCorners { screen: perScreen.modelData }
+            NotificationToasts { modelData: perScreen.modelData }
         }
     }
 }

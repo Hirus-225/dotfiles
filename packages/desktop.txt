@@ -1,0 +1,73 @@
+# Bureau : tout ce dont Hyprland, la barre Quickshell et les scripts ont besoin.
+# Installé par défaut. Un nom par ligne, « # » pour commenter.
+
+# Compositeur et écosystème Hypr
+hyprland
+hypridle
+hyprlock
+hyprpicker
+hyprpolkitagent
+hyprsunset
+xdg-desktop-portal
+xdg-desktop-portal-gnome
+xdg-user-dirs
+xdg-utils
+
+# Barre, notifications, écran de verrouillage
+quickshell
+qt6-svg
+qt6-imageformats
+qt6-multimedia
+libnotify
+
+# Fond d'écran et couleurs (pywal et matugen sont dans aur.txt)
+awww
+imagemagick
+python
+
+# Presse-papiers, captures, médias, matériel
+wl-clipboard
+cliphist
+grim
+slurp
+playerctl
+brightnessctl
+power-profiles-daemon
+upower
+
+# Son
+pipewire-alsa
+pipewire-pulse
+pipewire-jack
+wireplumber
+pamixer
+pavucontrol
+
+# Réseau et Bluetooth
+networkmanager
+blueman
+bluez
+bluez-utils
+
+# Applis appelées par les raccourcis
+kitty
+rofi
+yazi
+thunar
+thunar-archive-plugin
+thunar-volman
+tumbler
+ffmpegthumbnailer
+gvfs
+zathura
+zathura-pdf-mupdf
+rclone
+
+# Thème et polices
+nwg-look
+adw-gtk-theme
+papirus-icon-theme
+ttf-jetbrains-mono-nerd
+noto-fonts
+noto-fonts-emoji
+noto-fonts-cjk

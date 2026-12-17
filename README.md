@@ -1,0 +1,78 @@
+# dotfiles
+
+Mon environnement de bureau sur Arch / EndeavourOS : **Hyprland** (config Lua), une barre
+**Quickshell** qui fait aussi OSD, centre de contrôle, lanceur, notifications et écran de
+verrouillage, et des couleurs tirées du fond d'écran par **pywal** et **matugen**.
+
+## Installer sur une machine neuve
+
+```sh
+git clone https://github.com/Hirus-225/dotfiles.git ~/Projets/dotfiles
+cd ~/Projets/dotfiles
+./install.sh --dry-run     # montre tout ce qui serait fait, ne change rien
+./install.sh               # le fait (ajouter --macbook sur le MacBook)
+```
+
+Options : `--no-apps` (seulement le bureau, sans les applications), `--macbook` (pilotes Wi-Fi
+Broadcom et webcam FaceTime HD), `--only links,theme` (quelques étapes seulement), `-y` (pas de
+confirmation de pacman / yay).
+
+Le script est relançable : chaque étape saute ce qui est déjà en place. Il ne s'exécute pas en
+root et appelle `sudo` lui-même.
+
+| Étape | Ce qu'elle fait |
+|---|---|
+| `packages` | Installe les paquets absents de `packages/*.txt` ; installe `yay` s'il manque. |
+| `links` | Remplace chaque chemin de `links.txt` par un lien vers ce dépôt. |
+| `defaults` | Écrit les délais de veille par défaut, crée `~/Images/Wallpapers` et `~/google-drive`. |
+| `services` | Active NetworkManager, Bluetooth, power-profiles-daemon, PipeWire. |
+| `theme` | Si aucune palette n'existe : premier passage de pywal + matugen sur un fond. |
+
+**Rien n'est écrasé.** Un dossier existant est renommé en `<nom>.bak-<date>` avant d'être
+remplacé par le lien. Les fichiers que le dépôt ignore exprès (voir plus bas) sont repris de
+l'ancien dossier, pour qu'ils continuent de servir.
+
+## Comment c'est organisé
+
+Le dépôt reproduit l'arborescence de `$HOME` : `.config/hypr` ici devient `~/.config/hypr`
+là-bas, sous forme de **lien symbolique**. Le dépôt est donc la config elle-même : modifier
+`~/.config/hypr/...` modifie le dépôt, et il suffit de commiter. Le rechargement à chaud de
+Hyprland et de Quickshell marche à travers le lien.
+
+```
+install.sh            le script d'installation
+links.txt             les chemins liés (dossiers entiers, sauf quelques fichiers)
+packages/desktop.txt  le bureau : Hyprland, Quickshell, outils des scripts, polices
+packages/apps.txt     applications du quotidien (sautées avec --no-apps)
+packages/aur.txt      AUR : pywal, matugen, waypaper, puis les applis après « @apps »
+packages/macbook.txt  pilotes du MacBook (avec --macbook)
+.config/…             les configs
+.local/…              powermenu.sh, et les deux fichiers qui désactivent swaync
+```
+
+Les docs détaillées de chaque config sont dans `.config/hypr/CLAUDE.md` et
+`.config/quickshell/CLAUDE.md`.
+
+## Ce qui n'est pas versionné
+
+Voir `.gitignore`. Notamment :
+
+- `.config/hypr/generated/` : écrans et délais de veille réglés depuis le volet Paramètres de la
+  barre. Propres à chaque machine ; sans eux, Hyprland prend la résolution préférée de chaque
+  écran et `install.sh` écrit des délais par défaut.
+- les signets GTK, les préférences de Thunar (`xfce4/xfconf`), les `*.bak` et archives.
+- les **fonds d'écran** : le dépôt est public et leurs licences sont inconnues. Les mettre dans
+  `~/Images/Wallpapers`. Sans aucun fond, `install.sh` fabrique un dégradé pour amorcer la palette.
+
+`.config/waybar` et `.config/swaync` restent dans le dépôt comme chemin de retour en arrière, mais
+ne sont plus liés : la barre et les notifications sont servies par Quickshell.
+
+## À savoir
+
+- Plusieurs configs contiennent le chemin absolu `/home/zogoue_charles` (l'`@import` des CSS GTK,
+  `hyprlock.conf`, `autostart.lua`…). Sous un autre nom d'utilisateur, `install.sh` liste ces
+  fichiers à adapter.
+- Restent à faire à la main : `rclone config` (distant `gdrive`, monté au démarrage), les
+  connexions (1Password, navigateurs), et ouvrir une session « Hyprland ».
+- Ce dépôt refait l'environnement de travail, pas le système : pour revenir en arrière sur une
+  mise à jour qui casse tout, c'est Timeshift.

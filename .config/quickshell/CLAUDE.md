@@ -41,6 +41,15 @@ Two runtime gotchas seen on this machine (Quickshell 0.3.2 running on Qt 6.12.1,
   restart, check `qs list --all`; remove an extra instance with `kill -9 <pid>` (SIGKILL does not
   trigger the crash handler; the swaync `dbus-monitor` dies with it via pdeathsig).
 
+## Dotfiles (since 2026-12-17)
+
+`~/.config/quickshell` is a **symlink** to `~/Projets/dotfiles/.config/quickshell` (git repo
+`Hirus-225/dotfiles`, **public**). Editing here edits the repo; `git pull`/`checkout` there changes
+the live config at once. Never move or delete `~/Projets/dotfiles`. Paths listed in the repo's
+`links.txt` are linked by `install.sh` (which also installs `packages/*.txt`); machine-specific or
+generated files are kept out by the repo's `.gitignore` (nothing here so far). The pre-link folders are
+`~/.config/*.bak-2026-12-17_193845`.
+
 ## Architecture (`minimal/`)
 
 **No `qmldir` file, by design.** Quickshell auto-registers every `.qml` in the config directory:
@@ -81,7 +90,8 @@ re-add `style:` per component.
 them instead of writing `Qt.rgba(Theme.fg.r, …)` in a component.
 
 **Services.qml is the only file that talks to system services** (PipeWire, NetworkManager, BlueZ,
-UPower, SystemTray, sysfs backlight, swaync). Modules read its nullable/guarded properties and call
+UPower, SystemTray, sysfs backlight). Exception: notifications, where Quickshell *is* the service
+(`Notifs.qml`, below). Modules read its nullable/guarded properties and call
 its functions; they don't import `Quickshell.Services.*` themselves. Low-battery notification lives
 here (once for all screens). QML gotcha hit TWICE here: never name a property `onXxx` — it parses as
 a signal handler (`usingBattery`, not `onBattery`; `accentFg`, not `onAccent`).
@@ -119,7 +129,7 @@ player (`Media.viewers`). In clock mode a small round cover precedes the clock; 
 the clock, which must stay clickable for the calendar) expands the player; leaving the island
 collapses it after 400 ms.
 
-**Launcher.** `Launcher.qml` (singleton: state, IPC target `launcher` with `toggle/show/hide(tab)`,
+**Launcher.** `Launcher.qml` (singleton: state, IPC target `launcher` with `toggle/open/hide(tab)`,
 data and actions) + `LauncherPopup.qml` (a `Popup` with `Exclusive` keyboard focus, opened by a
 `LazyLoader` in `Bar.qml` on the Hyprland-focused screen only). Tabs: `apps` (`DesktopEntries`,
 accent-insensitive scoring, then launch count from `Quickshell.statePath("launcher-usage.json")` —
@@ -130,7 +140,22 @@ can't kill them), `power` (old `powermenu.sh` actions; everything but lock needs
 the current one read from `~/.cache/wal/wal`; applying runs `~/.config/hypr/scripts/set_wallpaper.sh`
 = awww + `wal -n` + hyprlock copy + `refresh_colors.sh`). Hyprland binds `Super+Space`/`Super+H`/
 `Super+Escape`/`Super+W` call `qs ipc … toggle <tab> || <rofi/waypaper fallback>`.
-`PowerMenu.qml` (bar button) opens the power tab.
+`PowerMenu.qml` (bar button) opens the power tab, the ControlCenter's « Paramètres » link the
+settings tab. The launcher is pinned to the monitor focused when it OPENS (`Launcher.monitor`,
+reset if that monitor disappears), not to the live focus.
+Fifth tab `settings` (`Super+,`): `SettingsView.qml` (a `ListView` of rows that carry only structure;
+each delegate reads its value live, so a change never rebuilds the list; built by a `Loader` only on
+its tab, so `Super+Space` never pays for it) over `Services` (default
+sink/source via `Pipewire.preferredDefault*`, `audioDevices()` a function so nothing refilters the
+node list while the tab is closed, mic tracked only between `micAcquire`/`micRelease`, `PowerProfiles` — WirePlumber and
+power-profiles-daemon persist those themselves) and `Settings.qml` (singleton: monitors and idle
+delays, persisted by rewriting `~/.config/hypr/generated/monitors.lua` (loaded by
+`modules/monitors.lua`) and `generated/hypridle.conf` (`source`d by `hypridle.conf`, then hypridle is
+restarted). With 2+ screens, each also gets Position
+(Hyprland `auto-right/left/up/down`, read back from the generated file since Hyprland only reports
+coordinates) and Recopie (`mirror`, read from `mirrorOf`). Monitor changes edit a draft; « Appliquer » writes it and `hyprctl reload`s with a 15 s
+safety net run by a **detached** shell (backup `.bak` + token in `$XDG_RUNTIME_DIR/qs-monitors.pending`),
+so the old file comes back even if the bar dies before « Conserver ».
 
 **Lock screen (`lock/`, separate config).** A one-shot process: `qs -n -c lock` locks on start
 (`WlSessionLock`, after a PAM start/abort preflight) and quits on unlock. hypridle's `lock_cmd`
@@ -147,6 +172,30 @@ The lock turns the screen off after 30 s idle and back on at the first key/mouse
 pre-blurred by `~/.config/hypr/scripts/lock_wallpaper.sh`, falling back to `current_wallpaper.png`. Never run `qs -c lock` without `QS_LOCK_PREVIEW=1` to test: it really locks.
 `QS_LOCK_PAMDIR` (preview only) points PAM at a `pam_permit`/`pam_deny` test stack.
 
+**Additions of 2026-12-17.**
+- `Panels.qml` (singleton, IPC target `panels`): `controlCenter`, `calendar` (open/close the bubble on
+  the Hyprland-focused screen, handled in `Bar.qml`), `caffeine`, `nightLight` (toggles). Hyprland
+  binds (`raccourcis-clavier.lua`): `Super+A` control center, `Super+D` notification center,
+  `Super+Shift+D` do-not-disturb, `Super+Ctrl+D` clear notifications.
+- `Services`: backlight device auto-detected from `/sys/class/backlight` (GPU driver preferred over
+  `acpi_video*`); `batteryTimeText`; `caffeine` (one `IdleInhibitor` per bar, not persisted);
+  `nightLight` (a child `hyprsunset -t 4000` process, toggle Unavailable when hyprsunset is not
+  installed); `cyclePowerProfile()`; privacy flags `micInUse` / `screenShared` read from PipeWire node
+  **`type`** (`PwNodeType.AudioInStream`, `VideoSource` named `xdph*`) because `properties` stays
+  empty for unbound nodes; `keymap`/`keymapShort` (startup `hyprctl devices -j`, then the
+  `activelayout` raw event); `cpuUsage`/`memUsage`/`cpuTemp` sampled every 2 s only while a control
+  center is open (`Services.active`).
+- Control center: `MediaCard.qml` on top when a player exists (counts as a `Media.viewers`, seekable
+  progress), second toggle row (caffeine, night light, power profile cycle), stats row, battery
+  line next to « Paramètres ». Inline components (`Stat`) must sit at the file root.
+- Bar: `ActiveWindow` shows the app icon (`AppIcons.qml` singleton: `forApp(appId)` via
+  `DesktopEntries.heuristicLookup`, shared with the launcher and workspaces); system pill shows mic /
+  screen-share (alert color), caffeine and keymap markers; hovering a workspace dot opens a
+  `PopupWindow` with that workspace's window icons after 350 ms.
+- Launcher `apps` tab: a math query shows `= result` (`Launcher.calc`, hand-written parser, never
+  `eval`), `:word` searches `Emoji.js` (curated list, French keywords), « capture » lists the grim/slurp
+  screenshot tools (`Launcher.tools`). Enter copies via `Launcher.copyText` (wl-copy).
+
 **Measurement notes.** `minimal/NOTES-mesures.md` keeps the measurements behind non-obvious
 decisions in `Services.qml`/`Tray.qml` (referenced as `§Sx`/`§Tx` in comments).
 `minimal/NOTES-lockscreen.md` holds the lock-screen measurements and traps (§1–§7) that `lock/`
@@ -160,19 +209,29 @@ is built on.
 - **UPower** — via `Services.battery` (`UPower.displayDevice`) and `UPower.onBattery`.
 - **notify-send** (libnotify) — low-battery alert at 10 % on battery.
 - **Media keys** (`~/.config/hypr/modules/media-controls.lua`) call `wpctl` / `brightnessctl` directly,
-  not SwayOSD, so the Island is the only OSD. SwayOSD still runs, for caps lock only; the old
-  SwayOSD bindings are kept there, commented, as the revert path.
+  not SwayOSD, so the Island is the only OSD. SwayOSD is no longer started: Caps Lock is a
+  release + non-consuming bind running `~/.config/hypr/scripts/capslock_osd.sh`, which reads
+  `hyprctl devices -j` and calls `qs ipc … osd capslock true|false` (Osd kind `capslock`, a label
+  instead of the gauge). The old SwayOSD bindings are kept there, commented, as the revert path.
+  `swayosd-libinput-backend` is a root systemd service, still enabled until disabled by hand.
 - **pywal** — `~/.cache/wal/colors.json`; without it the theme silently stays on the fallback palette.
-- **swaync** — keeps the `org.freedesktop.Notifications` server; Quickshell never takes it over.
-  Its look is aligned with the bar: `~/.config/swaync/style.css` imports
-  `~/.cache/matugen/colors-swaync.css` (`@define-color md_*`, the same Material roles as `Theme`,
-  generated by `refresh_colors.sh`, pywal fallback) and reuses the bubble silhouette (radius 14,
-  1 px `outline_variant` border, JetBrainsMono). The previous pywal stylesheet is
-  `style.css.pywal.bak`.
-  `Services.qml` only *reads* swaync, through a permanent `dbus-monitor` child listening for
-  `SubscribeV2` on `org.erikreider.swaync.cc` plus `NameOwnerChanged` for that name. That child is
-  wrapped in `setpriv --pdeathsig TERM` (util-linux) so a `kill -9` of the shell cannot orphan it.
-  Every one-shot command aimed at swaync goes through a `NameHasOwner` gate, because the name is
-  D-Bus-activatable and any bare `busctl call` would start the daemon.
+- **Notifications: Quickshell is the server** (`Notifs.qml`, `NotificationServer`, `keepOnReload`,
+  every notification `tracked`, history newest first, arrival times kept in `arrivals` since the
+  protocol has none). Toasts: `NotificationToasts.qml`, one window per screen in `shell.qml`, shown
+  only on the Hyprland-focused screen and hidden while a center is open; 5 s default timeout,
+  critical ones stay, hovering pauses the timeout. History: `NotificationCenter.qml` (a `Popup`
+  opened by the bell in `Connectivity`, `qs ipc -c minimal call panels notifications`), cards in
+  `NotificationCard.qml` (`image://icon/<name>` images are resolved through the icon theme like app
+  icons, otherwise Qt draws a checkerboard). Do-not-disturb is persisted in
+  `Quickshell.statePath("notifications.json")`; critical notifications still pop. IPC `panels`:
+  `dnd`, `clearNotifications`.
+  **swaync** stays installed but disabled: `~/.local/share/dbus-1/services/org.erikreider.swaync{,.cc}.service`
+  mask the system activation files (`Exec=/bin/false`), and `refresh_colors.sh` no longer calls
+  `swaync-client -rs` (commented). If another daemon holds the name, Quickshell logs « Could not
+  register » and takes it over as soon as it is released. Revert path: delete the two mask files,
+  `busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ReloadConfig`,
+  uncomment the line, and restore the swaync code in `Services.qml`/`Connectivity.qml` from
+  `~/.cache/quickshell-backup-2026-12-17-notifs.tar.gz`. The old swaync D-Bus monitor is documented
+  in `NOTES-mesures.md` §S9–§S12.
 - **JetBrainsMono Nerd Font** — hardcoded in `Theme.fontFamily`.
 - The clock is formatted with an explicit `fr_FR` locale, independent of the system locale.

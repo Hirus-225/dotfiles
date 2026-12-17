@@ -7,6 +7,7 @@ import Quickshell.Services.Pipewire
 import Quickshell.Services.SystemTray
 import Quickshell.Services.UPower
 import Quickshell.Io
+import Quickshell.Hyprland
 import QtQuick
 
 // Point d'accès unique aux services système, et seul endroit de la config qui
@@ -72,7 +73,20 @@ Singleton {
     readonly property PwNode sink: Pipewire.defaultAudioSink
     readonly property PwNodeAudio audio: sink?.audio ?? null
 
-    PwObjectTracker { objects: root.sink ? [root.sink] : [] }
+    // Le micro par défaut, pour le volet Paramètres. Suivi par le MÊME tracker
+    // que la sortie, mais seulement pendant que le volet est affiché
+    // (micAcquire/micRelease, compteur comme `watchers`) : rien ne le lit
+    // ailleurs, et un node suivi reste lié à PipeWire.
+    readonly property PwNode mic: Pipewire.defaultAudioSource
+    readonly property PwNodeAudio micAudio: root.micWatchers > 0 ? (mic?.audio ?? null) : null
+
+    property int micWatchers: 0
+    function micAcquire(): void { root.micWatchers++; }
+    function micRelease(): void { root.micWatchers = Math.max(0, root.micWatchers - 1); }
+
+    PwObjectTracker {
+        objects: [root.sink, root.micWatchers > 0 ? root.mic : null].filter(n => n !== null)
+    }
 
     function toggleMute(): void {
         if (!root.audio) return;
@@ -83,6 +97,81 @@ Singleton {
         if (!root.audio) return;
         root.audio.volume = Math.max(0, Math.min(1, v));
         root.audio.muted = false;   // après l'écriture : pas de blip au volume précédent
+    }
+
+    function setMicVolume(v: real): void {
+        if (!root.micAudio) return;
+        root.micAudio.volume = Math.max(0, Math.min(1, v));
+    }
+
+    function setMicMuted(v: bool): void {
+        if (root.micAudio) root.micAudio.muted = v;
+    }
+
+    // Périphériques matériels (pas les flux des applications), pour choisir la
+    // sortie et l'entrée par défaut. Le choix passe par preferredDefault*, que
+    // WirePlumber enregistre lui-même : il survit au redémarrage sans fichier
+    // à nous.
+    //
+    // Une fonction et pas une propriété : la liste des nodes change à chaque
+    // flux qui naît ou meurt (un son de notification, un onglet qui joue).
+    // Une propriété du singleton refiltrerait à chaque fois, volet fermé ;
+    // appelée dans une liaison du volet, elle ne vit qu'avec lui.
+    function audioDevices(sinks: bool): var {
+        return (Pipewire.nodes?.values ?? []).filter(n => n.audio && !n.isStream && n.isSink === sinks);
+    }
+
+    function nodeLabel(n): string {
+        return n ? (n.description || n.nickname || n.name) : "";
+    }
+
+    function setDefaultSink(n): void { if (n) Pipewire.preferredDefaultAudioSink = n; }
+    function setDefaultSource(n): void { if (n) Pipewire.preferredDefaultAudioSource = n; }
+
+    // --- Profil d'énergie ------------------------------------------------------
+    // power-profiles-daemon, par UPower. Le démon garde lui-même le dernier
+    // profil choisi d'un démarrage à l'autre.
+    readonly property int powerProfile: PowerProfiles.profile
+    readonly property bool hasPerformanceProfile: PowerProfiles.hasPerformanceProfile
+
+    function setPowerProfile(p: int): void { PowerProfiles.profile = p; }
+
+    // Bascule rapide du centre de contrôle : Économie → Équilibré →
+    // Performance (si la machine l'a) → Économie.
+    function cyclePowerProfile(): void {
+        const next = (root.powerProfile + 1) % (root.hasPerformanceProfile ? 3 : 2);
+        root.setPowerProfile(next);
+    }
+
+    // --- Caféine ---------------------------------------------------------------
+    // Empêche l'écran de s'éteindre et la session de se verrouiller. L'état
+    // vit ici, une fois ; chaque barre porte un IdleInhibitor lié à cet état
+    // (le protocole idle-inhibit exige une surface visible). hypridle respecte
+    // ces inhibiteurs. Volontairement pas persistant : un rechargement ou un
+    // redémarrage remet la mise en veille normale.
+    property bool caffeine: false
+
+    // --- Veilleuse ----------------------------------------------------------------
+    // hyprsunset, lancé et arrêté par ce shell (Process enfant : il meurt avec
+    // lui, la veilleuse ne survit donc pas à un rechargement). Indisponible
+    // tant que hyprsunset n'est pas installé.
+    property bool nightLightAvailable: false
+    property bool nightLight: false
+    readonly property int nightLightTemperature: 4000
+
+    Process {
+        running: true
+        command: ["sh", "-c", "command -v hyprsunset"]
+        onExited: code => root.nightLightAvailable = code === 0
+    }
+
+    Process {
+        id: nightLightProc
+        running: root.nightLight && root.nightLightAvailable
+        command: ["hyprsunset", "-t", String(root.nightLightTemperature)]
+        // Mort inattendue (hyprsunset déjà lancé ailleurs, crash) : le toggle
+        // revient à l'état réel au lieu de rester allumé pour rien.
+        onExited: root.nightLight = false
     }
 
     // --- Wi-Fi ---------------------------------------------------------------
@@ -214,6 +303,25 @@ Singleton {
     readonly property bool batteryCharging:
         root.batteryReady && root.battery.state === UPowerDeviceState.Charging
 
+    // Temps restant estimé par UPower, en secondes (0 = inconnu : UPower
+    // n'estime rien pendant la première minute après un branchement).
+    // Texte prêt à afficher : « 3 h 12 restantes », « Pleine dans 45 min »,
+    // ou "" quand il n'y a rien de fiable à dire.
+    readonly property string batteryTimeText: {
+        if (!root.batteryReady) return "";
+        const fmt = s => {
+            const m = Math.round(s / 60);
+            if (m < 60) return m + " min";
+            return Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0");
+        };
+        if (root.batteryCharging && root.battery.timeToFull > 0)
+            return "Pleine dans " + fmt(root.battery.timeToFull);
+        if (root.usingBattery && root.battery.timeToEmpty > 0)
+            return fmt(root.battery.timeToEmpty) + " restantes";
+        if (root.battery.state === UPowerDeviceState.FullyCharged) return "Chargée";
+        return "";
+    }
+
     // UPower.onBattery et pas « pas en charge » : branché mais en attente de
     // charge (PendingCharge) n'est pas une situation d'alerte.
     //
@@ -231,8 +339,8 @@ Singleton {
     // au-dessus ou sur secteur. Ici et pas dans Battery.qml, qui existe une
     // fois par écran — deux écrans donneraient deux notifications.
     //
-    // notify-send peut activer swaync par D-Bus s'il est éteint : c'est voulu,
-    // une alerte de batterie doit s'afficher.
+    // notify-send arrive à notre propre serveur (Notifs.qml), en « critique » :
+    // il passe même en mode Ne pas déranger.
     onBatteryCriticalChanged: if (root.batteryCritical) lowBatteryNotify.running = true
 
     Process {
@@ -261,8 +369,26 @@ Singleton {
     // --- Luminosité ---------------------------------------------------------
     // Écriture directe dans sysfs (groupe `video`) : ni brightnessctl ni
     // Process, donc aucun fork par cran de molette. watchChanges capte les
-    // touches Fn (§S8). Seul chemin de la config qui dépende du matériel.
-    readonly property string backlight: "intel_backlight"
+    // touches Fn (§S8).
+    //
+    // Le périphérique est détecté au démarrage (une seule lecture du dossier) :
+    // un pilote de carte graphique (intel_, amdgpu_, nvidia_…) est préféré à
+    // acpi_video*, souvent présent mais sans effet. « intel_backlight » reste
+    // la valeur tant que la détection n'a pas répondu, ou si elle ne trouve
+    // rien.
+    property string backlight: "intel_backlight"
+
+    Process {
+        running: true
+        command: ["ls", "/sys/class/backlight"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const names = text.split("\n").filter(n => n.length > 0);
+                if (names.length === 0) return;
+                root.backlight = names.find(n => !n.startsWith("acpi_video")) ?? names[0];
+            }
+        }
+    }
 
     readonly property int brightnessMax: parseInt(blMax.text()) || 0
     readonly property int brightnessRaw: parseInt(blCur.text()) || 0
@@ -291,212 +417,10 @@ Singleton {
         onFileChanged: reload()
     }
 
-    // --- swaync : présence, compteur, « ne pas déranger » -------------------
-    // UNE source pour les trois : swaync émet compteur et DND dans le même
-    // signal SubscribeV2 (§S9). Lu par un moniteur permanent plutôt qu'un
-    // sondage : 0 réveil au repos, coût proportionnel aux notifications (§S10).
-    //
-    // Règle centrale : rien ici ne doit RÉVEILLER swaync, dont le nom est
-    // activable par D-Bus. Toute commande passe par la porte NameHasOwner, et
-    // le moniteur filtre sur `interface=`, jamais sur le nom (§S11).
-    property bool swayncAvailable: false
-    property int notifCount: 0
-    property bool dndEnabled: false
-    property bool dndBusy: false
-
-    // La porte : 23 ms, honnête, n'active rien. swaync-client ment (rc=0
-    // démon mort) et un busctl nu l'activerait (§S11).
-    readonly property string swayncGate:
-        "busctl --user call org.freedesktop.DBus /org/freedesktop/DBus"
-        + " org.freedesktop.DBus NameHasOwner s org.erikreider.swaync.cc"
-
-    readonly property string swayncRead:
-        "busctl --user call org.erikreider.swaync.cc /org/erikreider/swaync/cc"
-        + " org.erikreider.swaync.cc GetSubscribeData"
-
-    function swayncCmd(action: string): var {
-        return ["sh", "-c",
-            'case "$(' + root.swayncGate + ')" in *true*) ' + action + ' ;; *) echo absent ;; esac'];
-    }
-
-    // --- Le moniteur --------------------------------------------------------
-    // Deux règles dans le même processus : SubscribeV2, et NameOwnerChanged
-    // pour savoir quand swaync meurt ou revient — sans elle, le compteur
-    // afficherait sa dernière valeur comme si elle était vraie.
-    // `interface=` + `arg0=` : `sender=` + `arg0=` ne délivre rien sur
-    // dbus-broker (§S11).
-    //
-    // setpriv --pdeathsig : l'enfant meurt avec le shell, même sur kill -9
-    // (§S12).
-    Process {
-        id: swayncMon
-
-        running: true
-        command: ["setpriv", "--pdeathsig", "TERM",
-                  "dbus-monitor", "--session",
-                  "type='signal',interface='org.erikreider.swaync.cc',member='SubscribeV2'",
-                  "type='signal',interface='org.freedesktop.DBus',member='NameOwnerChanged',arg0='org.erikreider.swaync.cc'"]
-
-        stdout: SplitParser { onRead: line => root.swayncLine(line) }
-
-        // La graine part APRÈS l'attachement des règles : dans l'autre ordre,
-        // un événement tombé entre les deux serait perdu.
-        onStarted: root.seedSwaync()
-
-        // Moniteur mort : on ne sait plus rien, et ne pas savoir n'est pas
-        // « zéro ». 2 s de battement pour ne pas boucler à pleine vitesse.
-        onExited: {
-            root.swayncAvailable = false;
-            monRevive.restart();
-        }
-    }
-
-    Timer {
-        id: monRevive
-
-        interval: 2000
-
-        onTriggered: swayncMon.running = true
-    }
-
-    // dbus-monitor imprime un en-tête puis une ligne par argument. On compte
-    // des lignes : l'en-tête dit combien en attendre. Pas d'awk dans un
-    // tuyau — deux processus de plus pour six lignes de QML.
-    property int swayncPending: 0
-    property string swayncKind: ""
-    property var swayncArgs: []
-
-    // Compteur d'événements reçus, pour départager une graine en vol et un
-    // signal arrivé entre-temps (voir seedProc).
-    property int swayncSeq: 0
-
-    function swayncLine(line: string): void {
-        if (root.swayncPending > 0) {
-            // "   uint32 4" / "   boolean false" / "   string \":1.84\""
-            const v = line.trim().split(" ").slice(1).join(" ");
-            root.swayncArgs.push(v.replace(/^"|"$/g, ""));
-            if (--root.swayncPending > 0) return;
-            if (root.swayncKind === "sub") root.applySubscribe(root.swayncArgs);
-            else root.applyNameOwner(root.swayncArgs);
-            return;
-        }
-        if (line.indexOf("member=SubscribeV2") !== -1) {
-            root.swayncKind = "sub"; root.swayncArgs = []; root.swayncPending = 4;
-        } else if (line.indexOf("member=NameOwnerChanged") !== -1) {
-            root.swayncKind = "noc"; root.swayncArgs = []; root.swayncPending = 3;
-        }
-    }
-
-    // Recevoir un signal PROUVE la présence : aucune porte à rejouer ici.
-    function applySubscribe(a: var): void {
-        root.swayncAvailable = true;
-        root.notifCount = parseInt(a[0]);
-        root.dndEnabled = a[1] === "true";
-        root.swayncSeq++;
-    }
-
-    // NameOwnerChanged(nom, ancien, nouveau). Nouveau vide = swaync est mort :
-    // on déclare l'ignorance plutôt que garder le dernier compteur. Nouveau
-    // non vide = retour du démon, on redemande l'état. swaync émet un
-    // SubscribeV2 ~20 ms après (§S9) : d'où la graine datée.
-    function applyNameOwner(a: var): void {
-        const arrived = a[2] !== "";
-        root.swayncAvailable = arrived;
-        if (!arrived) {
-            root.notifCount = 0;
-            root.dndEnabled = false;
-        } else {
-            root.seedSwaync();
-        }
-    }
-
-    // --- La graine ----------------------------------------------------------
-    // Le moniteur ne dit rien tant que rien ne bouge : au démarrage, swaync
-    // peut avoir quatre notifications en attente sans rien émettre. Un seul
-    // appel one-shot, gaté, au démarrage et à chaque retour du démon.
-    property int seedSeq: 0
-
-    function seedSwaync(): void {
-        if (seedProc.running) return;
-        root.seedSeq = root.swayncSeq;
-        seedProc.command = root.swayncCmd(root.swayncRead);
-        seedProc.running = true;
-    }
-
-    Process {
-        id: seedProc
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const m = /^\(bbub\) (true|false) (true|false) (\d+)/.exec(text.trim());
-                // "absent", vide, ou n'importe quoi d'autre : on ne sait pas,
-                // et ne pas savoir n'est pas « zéro notification ».
-                if (!m) { root.swayncAvailable = false; return; }
-                root.swayncAvailable = true;
-                if (root.swayncSeq !== root.seedSeq) return;   // doublée par un signal
-                root.dndEnabled = m[1] === "true";
-                root.notifCount = parseInt(m[3]);
-            }
-        }
-    }
-
-    // --- Les deux seules actions --------------------------------------------
-    // Elles écrivent une commande, elles ne lisent aucun état : la
-    // confirmation arrive par le moniteur, comme un DND basculé depuis
-    // n'importe où ailleurs.
-    //
-    // La porte est rejouée à chaque appel : entre le clic et le fork, swaync
-    // peut mourir, et sans porte swaync-client le ressusciterait.
-    function setDnd(v: bool): void {
-        if (root.dndBusy) return;   // une commande est déjà en vol
-        root.dndBusy = true;
-        dndProc.command = root.swayncCmd(v ? "swaync-client -dn" : "swaync-client -df");
-        dndProc.running = true;
-        dndWatchdog.restart();
-    }
-
-    // Ouvre le centre de notifications de swaync — PAS le centre de contrôle.
-    function toggleNotificationCenter(): void {
-        if (ccProc.running) return;
-        ccProc.command = root.swayncCmd("swaync-client -t");
-        ccProc.running = true;
-    }
-
-    Process {
-        id: dndProc
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                dndWatchdog.stop();
-                if (text.trim() === "absent") root.swayncAvailable = false;
-                root.dndBusy = false;
-            }
-        }
-    }
-
-    Process {
-        id: ccProc
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (text.trim() === "absent") root.swayncAvailable = false;
-            }
-        }
-    }
-
-    // Filet : si le bus se coince, dndBusy resterait vrai pour toujours.
-    // 3 s = 45 fois le pire cas mesuré (§S12).
-    Timer {
-        id: dndWatchdog
-
-        interval: 3000
-
-        onTriggered: {
-            dndProc.running = false;
-            root.swayncAvailable = false;
-            root.dndBusy = false;
-        }
-    }
+    // --- Notifications ---------------------------------------------------------
+    // Plus de swaync : le serveur de notifications est dans Notifs.qml
+    // (Quickshell est lui-même org.freedesktop.Notifications). L'ancien
+    // moniteur D-Bus de swaync est décrit dans NOTES-mesures.md §S9–§S12.
 
     // --- État coûteux, asservi à la visibilité ------------------------------
     // Liaison déclarative : il n'existe pas de chemin de code qui allume sans
@@ -512,4 +436,116 @@ Singleton {
     // Il n'y a PAS de liaison sur `discovering`, et c'est délibéré : le menu
     // Bluetooth ne liste que des appareils connus, sans découverte. Et on ne
     // la force pas à false non plus : blueman peut être en train d'apparier.
+
+    // --- Confidentialité : micro et partage d'écran ---------------------------
+    // Lu dans le graphe PipeWire par le TYPE des nœuds : `properties` reste
+    // vide tant qu'un nœud n'est pas lié (mesuré), le type est toujours là.
+    //   micro  — un flux de capture audio (AudioInStream) existe ;
+    //   écran  — xdg-desktop-portal-hyprland publie une source vidéo nommée
+    //            « xdph… » pendant un partage d'écran (la webcam, elle, est
+    //            une source v4l2_* : écartée par le nom).
+    readonly property var pwNodes: Pipewire.nodes?.values ?? []
+
+    readonly property var micUsers: root.pwNodes.filter(
+        n => n.type === PwNodeType.AudioInStream)
+    readonly property bool micInUse: root.micUsers.length > 0
+
+    readonly property bool screenShared: root.pwNodes.some(
+        n => n.type === PwNodeType.VideoSource && /^xdp[hw]/.test(n.name))
+
+    // --- Disposition clavier ---------------------------------------------------
+    // Celle du clavier « main » de Hyprland (le dernier utilisé). Lue une fois
+    // au démarrage, puis tenue à jour par l'événement activelayout, qui porte
+    // directement le nom de la disposition (« clavier,disposition »).
+    property string keymap: ""
+
+    // « French (AZERTY) » → « FR », « English (Macintosh…) » → « US ».
+    readonly property string keymapShort: {
+        const k = root.keymap;
+        if (k === "") return "";
+        const table = [["French", "FR"], ["English (UK)", "UK"], ["English", "US"],
+                       ["German", "DE"], ["Spanish", "ES"], ["Italian", "IT"],
+                       ["Portuguese", "PT"], ["Belgian", "BE"], ["Swiss", "CH"]];
+        const hit = table.find(([name]) => k.startsWith(name));
+        return hit ? hit[1] : k.slice(0, 2).toUpperCase();
+    }
+
+    Process {
+        running: true
+        command: ["hyprctl", "devices", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const kb = JSON.parse(text).keyboards.find(k => k.main);
+                    if (kb) root.keymap = kb.active_keymap;
+                } catch (e) {}
+            }
+        }
+    }
+
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (event.name !== "activelayout") return;
+            const data = event.data;
+            root.keymap = data.slice(data.indexOf(",") + 1);
+        }
+    }
+
+    // --- Statistiques système (CPU, mémoire, température) ----------------------
+    // Échantillonnées toutes les 2 s, et SEULEMENT pendant qu'un centre de
+    // contrôle est ouvert (root.active) : au repos, rien ne tourne.
+    property real cpuUsage: -1        // [0, 1], -1 = pas encore mesuré
+    property real memUsage: -1        // [0, 1]
+    property int cpuTemp: -1          // °C, -1 = inconnu
+    property var cpuPrev: null
+
+    property string thermalZone: ""
+
+    Process {
+        running: true
+        command: ["sh", "-c", "grep -l -x -e x86_pkg_temp -e k10temp -e cpu-thermal -e acpitz /sys/class/thermal/thermal_zone*/type | head -1"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const t = text.trim();
+                if (t) root.thermalZone = t.replace(/type$/, "temp");
+            }
+        }
+    }
+
+    FileView { id: procStat; path: "/proc/stat"; blockLoading: true }
+    FileView { id: procMem; path: "/proc/meminfo"; blockLoading: true }
+    FileView { id: thermal; path: root.thermalZone; blockLoading: true; printErrors: false }
+
+    function sampleStats(): void {
+        procStat.reload();
+        procMem.reload();
+        if (root.thermalZone) thermal.reload();
+
+        const f = procStat.text().split("\n")[0].trim().split(/\s+/).slice(1).map(Number);
+        const idle = f[3] + (f[4] || 0);
+        const total = f.reduce((a, b) => a + b, 0);
+        if (root.cpuPrev && total > root.cpuPrev.total)
+            root.cpuUsage = 1 - (idle - root.cpuPrev.idle) / (total - root.cpuPrev.total);
+        root.cpuPrev = { idle: idle, total: total };
+
+        const mem = procMem.text();
+        const kb = key => parseInt((new RegExp("^" + key + ":\\s+(\\d+)", "m").exec(mem) || [])[1]) || 0;
+        const memTotal = kb("MemTotal");
+        if (memTotal > 0) root.memUsage = 1 - kb("MemAvailable") / memTotal;
+
+        const t = parseInt(thermal.text());
+        root.cpuTemp = isNaN(t) ? -1 : Math.round(t / 1000);
+    }
+
+    Timer {
+        running: root.active
+        repeat: true
+        interval: 2000
+        triggeredOnStart: true
+        onTriggered: root.sampleStats()
+        // Panneau refermé : la mesure suivante repart de zéro plutôt que de
+        // comparer à un échantillon vieux de plusieurs minutes.
+        onRunningChanged: if (!running) root.cpuPrev = null
+    }
 }

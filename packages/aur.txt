@@ -1,0 +1,21 @@
+# Paquets AUR, installés avec yay (le script l'installe s'il manque).
+
+# Indispensables au thème : sans eux, la barre reste sur la palette de secours
+python-pywal
+matugen-bin
+waypaper
+
+# Applications (sautées avec --no-apps)
+@apps
+1password
+1password-cli
+brave-bin
+zen-browser-bin
+visual-studio-code-bin
+spotify
+localsend-bin
+onlyoffice-bin
+claude-desktop
+tradingview
+ngrok
+networkmanager-dmenu-git

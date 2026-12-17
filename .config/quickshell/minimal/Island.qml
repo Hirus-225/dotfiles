@@ -207,14 +207,26 @@ Rectangle {
             horizontalAlignment: Text.AlignHCenter
 
             text: Osd.icon
-            color: Osd.muted ? Theme.fgDim : Theme.accent
+            color: Osd.muted || (Osd.isState && !Osd.capsLock) ? Theme.fgDim : Theme.accent
             font.pixelSize: Theme.fontSize + 2
 
             Behavior on color { ColorAnimation { duration: 150 } }
         }
 
+        // Verrouillage majuscule : un libellé à la place de la jauge et du
+        // pourcentage. Même largeur totale, donc la pastille ne bouge pas.
+        StyledText {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: Osd.isState
+            width: 140 + osdRow.spacing + percentWidth.width
+            text: Osd.capsLock ? "Majuscules" : "Minuscules"
+            color: Osd.capsLock ? Theme.fg : Theme.fgSecondary
+            elide: Text.ElideRight
+        }
+
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
+            visible: !Osd.isState
             width: 140
             height: 6
             radius: height / 2
@@ -235,6 +247,7 @@ Rectangle {
         // barre en passant de 9 à 10 ou de 99 à 100.
         StyledText {
             anchors.verticalCenter: parent.verticalCenter
+            visible: !Osd.isState
             width: percentWidth.width
             horizontalAlignment: Text.AlignRight
 

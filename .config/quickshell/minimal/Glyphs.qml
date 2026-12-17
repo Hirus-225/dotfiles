@@ -15,7 +15,18 @@ Singleton {
     readonly property string volumeHigh:   "\u{F057E}"   // md-volume_high
     readonly property string brightness:   "\u{F00DF}"   // md-brightness_6
     readonly property string keyboard:     "\u{F030C}"   // md-keyboard
-    readonly property string capsLock:     "\u{F0632}"   // md-apple_keyboard_caps (écran de verrouillage)
+    readonly property string capsLock:     "\u{F0632}"   // md-apple_keyboard_caps (verrou, OSD)
+    readonly property string caffeine:     "\u{F0176}"   // md-coffee
+    readonly property string nightLight:   "\u{F0594}"   // md-weather_night
+    readonly property string mic:          "\u{F036C}"   // md-microphone
+    readonly property string screenShare:  "\u{F1483}"   // md-monitor_share
+    readonly property string cpu:          "\u{F0EE0}"   // md-cpu_64_bit
+    readonly property string memory:       "\u{F035B}"   // md-memory
+    readonly property string temperature:  "\u{F050F}"   // md-thermometer
+
+    // Profil d'énergie, dans l'ordre de PowerProfile : PowerSaver = 0,
+    // Balanced = 1, Performance = 2.
+    readonly property var powerProfiles: ["\u{F032A}", "\u{F05D1}", "\u{F04C5}"]  // md-leaf, md-scale_balance, md-speedometer
 
     // Muet, sans sortie, ou à zéro s'entendent pareil : même glyphe barré.
     function volume(available: bool, muted: bool, pct: int): string {

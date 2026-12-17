@@ -2,7 +2,7 @@
 # Rétroéclairage du clavier (MacBook, LED smc::kbd_backlight) + retour visuel.
 # brightnessctl pilote la classe "leds". L'OSD est la pastille de l'horloge de
 # la barre Quickshell, prévenue par IPC (la LED n'émet aucun signal qu'elle
-# pourrait suivre seule). Si la barre ne tourne pas, repli sur SwayOSD.
+# pourrait suivre seule). Sans barre, pas d'OSD (SwayOSD n'est plus lancé).
 #
 # Usage : kbd_backlight.sh up | down
 
@@ -19,5 +19,4 @@ cur=$(brightnessctl -d "$DEV" get)
 max=$(brightnessctl -d "$DEV" max)
 progress=$(awk "BEGIN{printf \"%.2f\", $cur/$max}")
 
-qs ipc -c minimal call osd keyboard "$progress" >/dev/null 2>&1 \
-    || swayosd-client --custom-icon keyboard-brightness-symbolic --custom-progress "$progress"
+qs ipc -c minimal call osd keyboard "$progress" >/dev/null 2>&1

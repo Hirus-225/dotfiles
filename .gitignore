@@ -1,5 +1,23 @@
+# Généré à l'exécution ou propre à une machine : jamais versionné.
 .cache/
 .db/
 *.log
 *secrets*
 node_modules/
+__pycache__/
+.claude/
+
+# Réglages écrits par le volet Paramètres de Quickshell (écrans, délais de veille)
+.config/hypr/generated/
+
+# Sauvegardes et archives locales
+*.bak
+*.bak-*
+*.arc.bak
+*.save
+*.tar.gz
+.config/hypr/backups/
+
+# Personnel ou réécrit sans cesse par les applis
+.config/gtk-3.0/bookmarks
+.config/xfce4/xfconf/

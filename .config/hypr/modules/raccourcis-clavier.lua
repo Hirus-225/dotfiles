@@ -10,8 +10,8 @@ local mainMod = "SUPER" -- Touche "Windows"/"Cmd" comme modificateur principal
 
 hl.bind(mainMod .. " + N", hl.dsp.exec_cmd(prog.fileManager))
 hl.bind(mainMod .. " + SHIFT + N", hl.dsp.exec_cmd(prog.fileManagerGui))
--- Lanceur Quickshell (~/.config/quickshell/minimal/Launcher.qml), quatre
--- onglets : applications, presse-papiers, alimentation, fonds d'écran.
+-- Lanceur Quickshell (~/.config/quickshell/minimal/Launcher.qml), cinq
+-- onglets : applications, presse-papiers, alimentation, fonds d'écran, paramètres.
 -- Chacun a un repli (Rofi, waypaper) si la barre ne tourne pas : `qs ipc`
 -- échoue alors avec un code non nul.
 local launcher = "qs ipc -c minimal call launcher toggle "
@@ -48,6 +48,21 @@ hl.bind(
 
 -- Alimentation : onglet du lanceur, repli sur l'ancien powermenu.sh (Rofi).
 hl.bind(mainMod .. " + Escape", hl.dsp.exec_cmd(launcher .. "power || /home/zogoue_charles/.local/bin/powermenu.sh"))
+
+-- Paramètres (audio, écrans, énergie) : onglet du lanceur, sans repli.
+hl.bind(mainMod .. " + comma", hl.dsp.exec_cmd(launcher .. "settings"))
+
+-- Bulles de la barre Quickshell (~/.config/quickshell/minimal/Panels.qml) :
+-- elles s'ouvrent sur l'écran qui a le focus, et le même raccourci les referme.
+-- Pas de repli : sans la barre, il n'y a ni centre de contrôle ni serveur de
+-- notifications.
+local panels = "qs ipc -c minimal call panels "
+hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(panels .. "controlCenter"))
+-- Notifications : D pour ouvrir l'historique, Maj+D pour « Ne pas déranger »
+-- (les critiques passent quand même), Ctrl+D pour tout effacer.
+hl.bind(mainMod .. " + D", hl.dsp.exec_cmd(panels .. "notifications"))
+hl.bind(mainMod .. " + SHIFT + D", hl.dsp.exec_cmd(panels .. "dnd"))
+hl.bind(mainMod .. " + CONTROL + D", hl.dsp.exec_cmd(panels .. "clearNotifications"))
 
 -- Toggle Fullscreen (Mode Focus)
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen(0))

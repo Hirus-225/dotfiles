@@ -37,6 +37,34 @@ Popup {
     // n'obligerait à s'arrêter en ouvrant l'autre.
     property string expanded: ""
 
+    // Une tuile de statistique (rangée CPU / mémoire / température).
+    component Stat: Rectangle {
+        id: stat
+
+        property string glyph
+        property string value
+
+        width: statRow.cell
+        height: 32
+        radius: 10
+        color: Theme.fgSurface
+
+        Row {
+            anchors.centerIn: parent
+            spacing: 8
+
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                text: stat.glyph
+                color: Theme.accent
+            }
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                text: stat.value
+            }
+        }
+    }
+
     readonly property string shown:
           root.expanded === "bt"   && Services.btAvailable   && Services.btEnabled   ? "bt"
         : root.expanded === "wifi" && Services.wifiAvailable && Services.wifiEnabled ? "wifi"
@@ -55,6 +83,16 @@ Popup {
         anchors.margins: 16
 
         spacing: 12
+
+        // Lecteur multimédia, seulement quand il y en a un. Loader et pas
+        // `visible` : la carte n'existe pas sans lecteur, et ne compte donc
+        // pas comme spectateur de Media (rafraîchissement de la position).
+        Loader {
+            width: parent.width
+            active: Media.active
+            visible: active
+            sourceComponent: Component { MediaCard {} }
+        }
 
         // `active` est le point de garde unique de chaque service, celui
         // que Services.qml a rendu possible : à la toute première ouverture
@@ -133,12 +171,53 @@ Popup {
                 width: toggles.cell
 
                 icon: "\u{F1F6}"
-                toggleState: Services.dndBusy          ? Toggle.State.Busy
-                           : !Services.swayncAvailable ? Toggle.State.Unavailable
-                           : Services.dndEnabled       ? Toggle.State.On
-                                                       : Toggle.State.Off
+                toggleState: Notifs.dnd ? Toggle.State.On : Toggle.State.Off
 
-                onToggled: Services.setDnd(!Services.dndEnabled)
+                onToggled: Notifs.setDnd(!Notifs.dnd)
+            }
+        }
+
+        // Seconde rangée : ce qui ne touche pas à une radio. Même grille de
+        // trois cellules que la première, pour que les tuiles s'alignent.
+        Row {
+            id: toggles2
+
+            width: parent.width
+            spacing: 10
+
+            readonly property real cell: (width - 2 * spacing) / 3
+
+            // Caféine : pas d'extinction d'écran ni de verrouillage auto.
+            Toggle {
+                width: toggles2.cell
+
+                icon: Glyphs.caffeine
+                toggleState: Services.caffeine ? Toggle.State.On : Toggle.State.Off
+
+                onToggled: Services.caffeine = !Services.caffeine
+            }
+
+            // Veilleuse (hyprsunset). Indisponible tant qu'il n'est pas installé.
+            Toggle {
+                width: toggles2.cell
+
+                icon: Glyphs.nightLight
+                toggleState: !Services.nightLightAvailable ? Toggle.State.Unavailable
+                           : Services.nightLight           ? Toggle.State.On
+                                                           : Toggle.State.Off
+
+                onToggled: Services.nightLight = !Services.nightLight
+            }
+
+            // Profil d'énergie : un clic passe au suivant. « Équilibré » est
+            // l'état normal, affiché éteint ; les deux autres s'allument.
+            Toggle {
+                width: toggles2.cell
+
+                icon: Glyphs.powerProfiles[Services.powerProfile] ?? Glyphs.powerProfiles[1]
+                toggleState: Services.powerProfile === 1 ? Toggle.State.Off : Toggle.State.On
+
+                onToggled: Services.cyclePowerProfile()
             }
         }
 
@@ -174,6 +253,93 @@ Popup {
             visible: active
 
             sourceComponent: Component { WifiMenu {} }
+        }
+
+        // Charge de la machine, mesurée seulement pendant que ce panneau
+        // est ouvert (Services.active). « — » avant la première mesure.
+        Row {
+            id: statRow
+
+            width: parent.width
+            spacing: 10
+
+            readonly property real cell: (width - 2 * spacing) / 3
+
+            Stat {
+                glyph: Glyphs.cpu
+                value: Services.cpuUsage < 0 ? "—" : Math.round(Services.cpuUsage * 100) + " %"
+            }
+            Stat {
+                glyph: Glyphs.memory
+                value: Services.memUsage < 0 ? "—" : Math.round(Services.memUsage * 100) + " %"
+            }
+            Stat {
+                glyph: Glyphs.temperature
+                value: Services.cpuTemp < 0 ? "—" : Services.cpuTemp + " °C"
+            }
+        }
+
+        // Vers l'onglet Paramètres du lanceur (audio, écrans, énergie) : les
+        // réglages rares, qui n'ont pas leur place dans ce panneau rapide.
+        Item {
+            width: parent.width
+            height: 28
+
+            // À gauche : la batterie en clair (pourcentage + temps estimé).
+            // La pastille de la barre n'a pas la place pour le temps restant.
+            Row {
+                anchors.left: parent.left
+                anchors.leftMargin: 4
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 8
+                visible: Services.batteryReady
+
+                Battery { anchors.verticalCenter: parent.verticalCenter }
+
+                StyledText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: text !== ""
+                    text: Services.batteryTimeText
+                    color: Theme.fgSecondary
+                }
+            }
+
+            Rectangle {
+                id: settingsLink
+
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                width: settingsRow.implicitWidth + 20
+                height: parent.height
+                radius: height / 2
+                color: settingsHover.hovered ? Theme.fgHover : "transparent"
+                Behavior on color { ColorAnimation { duration: 120 } }
+
+                Row {
+                    id: settingsRow
+                    anchors.centerIn: parent
+                    spacing: 8
+
+                    StyledText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "\u{F0493}"   // md-cog
+                        color: Theme.fgSecondary
+                    }
+                    StyledText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Paramètres"
+                        color: settingsHover.hovered ? Theme.fg : Theme.fgSecondary
+                    }
+                }
+
+                HoverHandler { id: settingsHover; cursorShape: Qt.PointingHandCursor }
+                TapHandler {
+                    onTapped: {
+                        root.close();
+                        Launcher.show("settings");
+                    }
+                }
+            }
         }
     }
 }

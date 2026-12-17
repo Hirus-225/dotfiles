@@ -159,17 +159,16 @@ python3 -I "$HOME/.config/hypr/scripts/matugen_apps.py" \
 
 # --- Rechargement des composants UI ---
 
-# 1. Waybar
-killall -SIGUSR2 waybar
+# Plus de waybar ni de SwayOSD à recharger : la barre et l'OSD sont Quickshell,
+# qui suit lui-même ~/.cache/matugen/quickshell.json.
 
-# 2. SwayNC (Notification Center)
-swaync-client -rs
+# 1. SwayNC : plus lancé, les notifications sont servies par Quickshell
+# (~/.config/quickshell/minimal/Notifs.qml), qui suit lui-même sa palette.
+# Retour arrière : supprimer les fichiers de ~/.local/share/dbus-1/services/
+# qui masquent swaync, puis décommenter la ligne ci-dessous.
+# swaync-client -rs
 
-# 3. SwayOSD : tuer puis relancer pour forcer le refresh du CSS
-pkill swayosd-server
-swayosd-server &
-
-# 4. Hyprland
+# 2. Hyprland
 hyprctl reload
 
 # Optionnel : Notification de succès

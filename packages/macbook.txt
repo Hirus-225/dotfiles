@@ -1,0 +1,8 @@
+# Matériel du MacBook (Broadwell, Wi-Fi Broadcom BCM4360, webcam FaceTime HD).
+# Installé seulement avec --macbook. Paquets AUR marqués « aur: ».
+intel-media-driver
+broadcom-wl-dkms
+linux-headers
+linux-lts-headers
+aur:facetimehd-dkms
+aur:facetimehd-firmware

@@ -26,7 +26,8 @@ hl.bind("XF86AudioMute",        hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_S
 hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd("brightnessctl -q -d intel_backlight --min-value=1% set 5%+"), osd)
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -q -d intel_backlight --min-value=1% set 5%-"), osd)
 
--- Retour à SwayOSD : remplacer les cinq lignes ci-dessus par celles-ci.
+-- Retour à SwayOSD : remplacer les cinq lignes ci-dessus par celles-ci, et
+-- réactiver swayosd-server + swayosd-libinput-backend dans autostart.lua.
 -- hl.bind("XF86AudioRaiseVolume",  hl.dsp.exec_cmd("swayosd-client --output-volume raise"),       osd)
 -- hl.bind("XF86AudioLowerVolume",  hl.dsp.exec_cmd("swayosd-client --output-volume lower"),       osd)
 -- hl.bind("XF86AudioMute",         hl.dsp.exec_cmd("swayosd-client --output-volume mute-toggle"), locked)
@@ -35,9 +36,14 @@ hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -q -d intel_back
 
 -- --- Rétroéclairage du clavier (F5 et F6) ---
 -- brightnessctl pilote la LED smc::kbd_backlight ; le script affiche l'OSD
--- Quickshell (par IPC), ou SwayOSD si la barre ne tourne pas.
+-- Quickshell (par IPC).
 hl.bind("XF86KbdBrightnessUp",   hl.dsp.exec_cmd("~/.config/hypr/scripts/kbd_backlight.sh up"),   osd)
 hl.bind("XF86KbdBrightnessDown", hl.dsp.exec_cmd("~/.config/hypr/scripts/kbd_backlight.sh down"), osd)
+
+-- --- Verrouillage majuscule ---
+-- OSD Quickshell. Au RELÂCHEMENT, quand Hyprland a déjà basculé l'état, et
+-- non_consuming : la touche doit garder son effet.
+hl.bind("Caps_Lock", hl.dsp.exec_cmd("~/.config/hypr/scripts/capslock_osd.sh"), { release = true, non_consuming = true })
 
 -- --- Contrôles Media (F7, F8, F9) ---
 hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), locked)

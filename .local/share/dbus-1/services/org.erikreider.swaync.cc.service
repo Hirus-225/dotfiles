@@ -1,0 +1,6 @@
+# Masque le service système du même nom : les notifications sont servies
+# par Quickshell (~/.config/quickshell/minimal/Notifs.qml). Supprimer ce
+# fichier pour rendre swaync activable à nouveau.
+[D-BUS Service]
+Name=org.erikreider.swaync.cc
+Exec=/bin/false

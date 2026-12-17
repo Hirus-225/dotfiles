@@ -1,5 +1,6 @@
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Widgets
 import QtQuick
 
 // Config Hyprland en Lua : dispatch("workspace N") échoue au parsing.
@@ -124,7 +125,12 @@ Item {
                     anchors.topMargin: -(Theme.barHeight - parent.height) / 2
                     anchors.bottomMargin: -(Theme.barHeight - parent.height) / 2
                     cursorShape: Qt.PointingHandCursor
+                    hoverEnabled: true
                     onClicked: modelData.activate()
+                    onContainsMouseChanged: {
+                        if (containsMouse) root.hoverOn(modelData, parent);
+                        else root.hoverOff(modelData);
+                    }
                 }
             }
         }
@@ -142,6 +148,103 @@ Item {
         radius: root.dotSize / 2
 
         color: Theme.accent
+    }
+
+    // --- Aperçu au survol -----------------------------------------------------
+    // Survoler un point montre, sous la barre, les icônes des fenêtres de cet
+    // espace. Délai d'apparition : traverser la rangée à la souris ne doit pas
+    // faire clignoter une bulle par point.
+    property var hoveredWs: null
+    property Item hoveredDot: null
+
+    function hoverOn(ws, dot): void {
+        root.hoveredWs = ws;
+        root.hoveredDot = dot;
+        if (preview.visible) return;          // déjà ouverte : suit le point
+        showTimer.restart();
+    }
+    function hoverOff(ws): void {
+        if (root.hoveredWs !== ws) return;
+        showTimer.stop();
+        root.hoveredWs = null;
+    }
+
+    Timer {
+        id: showTimer
+        interval: 350
+    }
+
+    readonly property var previewWindows:
+        root.hoveredWs ? root.hoveredWs.toplevels.values : []
+
+    PopupWindow {
+        id: preview
+
+        visible: root.hoveredWs !== null && !showTimer.running && root.hoveredDot !== null
+        color: "transparent"
+
+        anchor.item: root.hoveredDot
+        anchor.edges: Edges.Bottom
+        anchor.gravity: Edges.Bottom
+        anchor.margins.top: (Theme.barHeight - root.dotSize) / 2 + 4
+
+        implicitWidth: bubble.width
+        implicitHeight: bubble.height
+
+        Rectangle {
+            id: bubble
+
+            width: iconRow.implicitWidth + 16
+            height: 36
+            radius: 12
+            color: Theme.surfaceRaised
+            border.width: 1
+            border.color: Theme.border
+
+            Row {
+                id: iconRow
+                anchors.centerIn: parent
+                spacing: 6
+
+                StyledText {
+                    visible: root.previewWindows.length === 0
+                    text: "Vide"
+                    color: Theme.fgSecondary
+                }
+
+                Repeater {
+                    // Au plus 8 icônes : au-delà, la bulle cesserait d'être un aperçu.
+                    model: root.previewWindows.slice(0, 8)
+
+                    Item {
+                        id: cell
+                        required property var modelData
+
+                        readonly property string appId:
+                            modelData.wayland?.appId || modelData.lastIpcObject?.class || ""
+                        readonly property string icon: AppIcons.forApp(cell.appId)
+
+                        width: 20
+                        height: 20
+
+                        IconImage {
+                            anchors.centerIn: parent
+                            implicitSize: 20
+                            visible: cell.icon !== ""
+                            source: cell.icon
+                            asynchronous: true
+                        }
+                        // Pas d'icône : l'initiale de l'application.
+                        StyledText {
+                            anchors.centerIn: parent
+                            visible: cell.icon === ""
+                            text: (cell.appId || "?").charAt(0).toUpperCase()
+                            color: Theme.accent
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // Molette sur toute la rangée, sans prendre les clics (ils restent aux

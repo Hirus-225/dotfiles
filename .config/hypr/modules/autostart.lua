@@ -29,8 +29,10 @@ hl.on("hyprland.start", function()
 	-- Nécessite le paquet : yay -S hyprpolkitagent
 	hl.exec_cmd("systemctl --user start hyprpolkitagent")
 
-	hl.exec_cmd("swayosd-server")
-	hl.exec_cmd("swayosd-libinput-backend")
+	-- SwayOSD n'est plus lancé : l'îlot de la barre Quickshell affiche volume,
+	-- luminosité, clavier ET verrouillage majuscule (capslock_osd.sh).
+	-- hl.exec_cmd("swayosd-server")
+	-- hl.exec_cmd("swayosd-libinput-backend")
 	hl.exec_cmd("hypridle")
 	hl.exec_cmd("hyprpm reload -n")
 	hl.exec_cmd(
