@@ -166,7 +166,7 @@ purpose: ext-session-lock keeps the session locked if the client dies, so the lo
 a process with the bar or its hot reloads. `lock/Theme.qml`, `lock/StyledText.qml` and `lock/Glyphs.qml`
 are symlinks to `minimal/`, as are `Media.qml` and `MediaCard.qml`. Layout (since 2026-12-19): an opaque
 left panel (clock, week, cards, password field) and the **sharp** wallpaper on the right, no text on the image.
-`LockCards.qml` (player + notification **count only**, never content) and `StatusPill.qml` (Wi-Fi, battery)
+`LockCards.qml` (`PowerRow.qml`, shared with the greeter, then player + notification **count only**, never content) and `StatusPill.qml` (Wi-Fi, battery)
 are loaded by async `Loader`s so a broken card never takes the password field down. The count comes from
 `$XDG_RUNTIME_DIR/qs-notifs-count`, written by `minimal/Notifs.qml`. After a crash Quickshell re-execs itself
 (same PID, so flock holds) unless it lived < 10 s; `lock_cmd` then starts `QS_LOCK_SAFE=1` (field only).
@@ -245,6 +245,6 @@ is built on.
 
 ## Login screen (`~/Projets/dotfiles/greeter`)
 
-The greetd login screen symlinks `lock/LockSurface.qml`, `lock/StatusPill.qml`, `minimal/Theme.qml`, `StyledText.qml` and
+The greetd login screen symlinks `lock/LockSurface.qml`, `lock/StatusPill.qml`, `lock/PowerRow.qml`, `minimal/Theme.qml`, `StyledText.qml` and
 `Glyphs.qml`, and gets real copies in `/etc/greetd`. After changing any of them, run
 `./install.sh --only greeter`. Its `shell.qml` must keep exposing every `ctx` member LockSurface uses.

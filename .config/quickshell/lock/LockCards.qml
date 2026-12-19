@@ -2,7 +2,8 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 
-// Cartes du verrou : lecteur (Media.qml et MediaCard.qml sont ceux de la barre,
+// Cartes du verrou : boutons d'alimentation (communs avec l'écran de connexion),
+// lecteur (Media.qml et MediaCard.qml sont ceux de la barre,
 // par lien) et nombre de notifications en attente.
 //
 // Le NOMBRE seulement, ni titre ni appli : ce qui est affiché ici est lisible
@@ -12,6 +13,11 @@ Column {
 
     property var ctx
     spacing: 12
+
+    PowerRow {
+        width: parent.width
+        ctx: root.ctx
+    }
 
     Loader {
         width: parent.width

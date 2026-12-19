@@ -7,7 +7,7 @@ import QtQuick
 // Écran de connexion — lancé par greetd (../greeter.sh), avant toute session,
 // sous l'utilisateur « greeter ». Remplace GDM.
 //
-// L'affichage est celui du verrou : LockSurface.qml, StatusPill.qml, Theme.qml,
+// L'affichage est celui du verrou : LockSurface.qml, PowerRow.qml, StatusPill.qml, Theme.qml,
 // StyledText.qml et Glyphs.qml sont des liens vers ~/.config/quickshell, remplacés par de
 // vraies copies à l'installation dans /etc/greetd (le compte « greeter » ne peut
 // pas lire /home/<utilisateur>, en 710). Après toute modification, relancer
