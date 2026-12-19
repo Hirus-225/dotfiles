@@ -1,0 +1,7 @@
+# Installé dans /etc/greetd/config.toml par `./install.sh --only greeter`.
+[terminal]
+vt = 1
+
+[default_session]
+command = "/etc/greetd/greeter.sh"
+user = "greeter"

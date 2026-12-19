@@ -1,0 +1,1 @@
+../../.config/quickshell/lock/LockSurface.qml

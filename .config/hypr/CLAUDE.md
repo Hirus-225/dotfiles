@@ -79,7 +79,7 @@ Colors are **not hardcoded** — they come from Pywal, generated from the curren
 
 1. `scripts/set_wallpaper.sh <image>` (Quickshell wallpaper picker; waypaper does the same via its
    `post_command`) shows it with awww and runs `wal -i <image> -n`, which writes `~/.cache/wal/colors`.
-   At login, autostart runs `wal -R` (restore the last palette, matching what `awww restore` shows),
+   At login, autostart runs `wal -R` (restore the last palette, matching the cached wallpaper awww-daemon restores by itself),
    falling back to `od_outrun_wave.png` only without a pywal cache.
 2. `scripts/refresh_colors.sh` reads that palette and writes it **twice**, atomically:
    - `~/.cache/wal/colors-hyprland.lua` — a Lua table, loaded by `modules/colors.lua`.
@@ -96,4 +96,4 @@ When changing wallpaper/colors, run `scripts/refresh_colors.sh` rather than relo
 
 ## External dependencies referenced here
 
-Configs assume these are installed and on PATH: `waybar`, `rofi`, `kitty`, `yazi`, `thunar`, `swaync`/`swaync-client`, `swayosd-server`/`swayosd-client`, `swayosd-libinput-backend`, `wal` (pywal), `waypaper`, `awww`/`awww-daemon` (wallpaper daemon), `cliphist` + `wl-clipboard`, `grim`/`slurp`, `playerctl`, `brightnessctl`, `hypridle`, `hyprlock`, `hyprpm`, `proton-pass`, `rclone` (mounts gdrive at autostart). Sibling configs live in `~/.config/waybar` and `~/.config/rofi`.
+Configs assume these are installed and on PATH: `waybar`, `rofi`, `kitty`, `yazi`, `thunar`, `swaync`/`swaync-client`, `swayosd-server`/`swayosd-client`, `swayosd-libinput-backend`, `wal` (pywal), `waypaper`, `awww`/`awww-daemon` (wallpaper daemon), `cliphist` + `wl-clipboard`, `grim`/`slurp`, `playerctl`, `brightnessctl`, `hypridle`, `hyprlock`, `hyprpm`, `proton-pass`. Sibling configs live in `~/.config/waybar` and `~/.config/rofi`.

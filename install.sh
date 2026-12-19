@@ -14,6 +14,8 @@ set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 STAMP="$(date +%Y-%m-%d_%H%M%S)"
 ALL_STEPS=(packages links defaults services theme)
+# À demander explicitement (--only greeter) : touche à la connexion au système.
+EXTRA_STEPS=(greeter)
 
 DRY=0
 APPS=1
@@ -30,6 +32,7 @@ Usage : $(basename "$0") [options]
       --macbook     Ajoute les pilotes du MacBook (packages/macbook.txt).
       --only LISTE  N'exécute que ces étapes, séparées par des virgules :
                     ${ALL_STEPS[*]}
+                    et, jamais exécutée par défaut : ${EXTRA_STEPS[*]} (écran de connexion)
   -y, --yes         Ne demande pas de confirmation à pacman / yay.
   -h, --help        Cette aide.
 EOF
@@ -302,14 +305,51 @@ step_theme() {
     run "$HOME/.config/hypr/scripts/lock_wallpaper.sh" "$wp" || warn "lock_wallpaper.sh a échoué."
 }
 
+# --- Étape à part : écran de connexion (greetd + Quickshell) ---------------
+# Copie greeter/ dans /etc/greetd. N'active RIEN : le gestionnaire de connexion
+# en place (GDM…) reste aux commandes jusqu'à la bascule à la main.
+step_greeter() {
+    step "Écran de connexion (greetd + Quickshell)"
+    local src="$REPO/greeter" dst=/etc/greetd theme=/var/lib/greeter-theme p f
+    local -a missing=() confirm=()
+    [ "$YES" = 1 ] && confirm=(--noconfirm)
+    for p in greetd greetd-agreety gnome-keyring quickshell hyprland; do
+        pacman -Qq "$p" >/dev/null 2>&1 || missing+=("$p")
+    done
+    [ ${#missing[@]} -eq 0 ] || run sudo pacman -S --needed "${confirm[@]}" "${missing[@]}"
+
+    if [ "$DRY" = 0 ]; then
+        getent passwd greeter >/dev/null || die "utilisateur « greeter » absent : le paquet greetd devait le créer."
+    fi
+
+    # Fichiers fournis par le paquet (ou une version précédente) : gardés une fois.
+    for f in "$dst/config.toml" /etc/pam.d/greetd; do
+        if [ -e "$f" ] && [ ! -e "$f.orig" ]; then run sudo cp -a "$f" "$f.orig"; fi
+    done
+
+    # install suit les liens : de vraies copies root, pas des liens vers $HOME.
+    run sudo install -d -m 755 "$dst" "$dst/quickshell"
+    run sudo install -m 644 "$src/config.toml" "$src/hyprland.lua" "$dst/"
+    run sudo install -m 755 "$src/greeter.sh" "$src/session.sh" "$dst/"
+    run sudo install -m 644 "$src"/quickshell/*.qml "$dst/quickshell/"
+    run sudo install -m 644 "$src/pam-greetd" /etc/pam.d/greetd
+    run sudo sh -c "printf 'GREETER_USER=%s\n' '$USER' >'$dst/greeter.env' && chmod 644 '$dst/greeter.env'"
+
+    # Fond et couleurs : écrits par l'utilisateur, lus par « greeter ».
+    run sudo install -d -m 755 -o "$USER" -g "$(id -gn)" "$theme"
+    run "$REPO/.config/hypr/scripts/greeter_theme.sh"
+
+    ok "Installé, pas encore activé. Bascule et retour arrière : voir README.md."
+}
+
 # --- Exécution --------------------------------------------------------------
 [ "$EUID" -eq 0 ] && die "lance ce script avec ton utilisateur, pas en root (il appelle sudo lui-même)."
 [ "$DRY" = 1 ] && printf '%sMode --dry-run : rien ne sera modifié.%s\n' "$c_warn" "$c_off"
 
 for s in "${STEPS[@]}"; do
     case "$s" in
-        packages|links|defaults|services|theme) "step_$s" ;;
-        *) die "étape inconnue : $s (attendu : ${ALL_STEPS[*]})" ;;
+        packages|links|defaults|services|theme|greeter) "step_$s" ;;
+        *) die "étape inconnue : $s (attendu : ${ALL_STEPS[*]} ${EXTRA_STEPS[*]})" ;;
     esac
 done
 

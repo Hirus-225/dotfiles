@@ -13,15 +13,15 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd("blueman-applet") -- Bluetooth
 	hl.exec_cmd("awww-daemon 2>/dev/null &")
 	-- Palette : on RESTAURE celle du dernier fond choisi (wal -R), au lieu de
-	-- la recalculer sur une image fixe. `awww restore` ci-dessous réaffiche le
-	-- dernier fond ; recalculer sur od_outrun_wave.png donnait à chaque
+	-- la recalculer sur une image fixe. awww-daemon réaffiche le dernier
+	-- fond ; recalculer sur od_outrun_wave.png donnait à chaque
 	-- démarrage des couleurs qui ne correspondaient plus au fond affiché.
 	-- od_outrun_wave.png ne sert plus qu'au tout premier démarrage (pas de
 	-- cache pywal). -n : c'est awww qui affiche le fond, pas pywal.
 	hl.exec_cmd(
 		"(wal -R -n -q || wal -i /home/zogoue_charles/Images/Wallpapers/od_outrun_wave.png -n -q) && ~/.config/hypr/scripts/refresh_colors.sh"
 	)
-	hl.exec_cmd("sleep 1 && awww restore --transition-type wave --transition-angle 45 --transition-duration 2")
+	-- Pas de `awww restore` : awww-daemon réaffiche seul le dernier fond (cache).
 	hl.exec_cmd("wl-paste --type text --watch cliphist store")
 	hl.exec_cmd("wl-paste --type image --watch cliphist store")
 
@@ -35,8 +35,5 @@ hl.on("hyprland.start", function()
 	-- hl.exec_cmd("swayosd-libinput-backend")
 	hl.exec_cmd("hypridle")
 	hl.exec_cmd("hyprpm reload -n")
-	hl.exec_cmd(
-		"rclone mount gdrive: /home/zogoue_charles/google-drive --vfs-cache-mode writes --vfs-cache-max-age 24h --vfs-cache-max-size 5G &"
-	)
 	hl.exec_cmd("1password")
 end)

@@ -25,6 +25,12 @@ ShellRoot {
     readonly property bool preview: Quickshell.env("QS_LOCK_PREVIEW") === "1"
     readonly property string user: Quickshell.env("USER")
 
+    // Relance après un plantage (lock_cmd, hypridle.conf) : le champ seul, sans
+    // rien de ce qui a pu le provoquer (lecteur, réseau, batterie).
+    readonly property bool safe: Quickshell.env("QS_LOCK_SAFE") === "1"
+    readonly property url cards: safe ? "" : Qt.resolvedUrl("LockCards.qml")
+    readonly property url pill: safe ? "" : Qt.resolvedUrl("StatusPill.qml")
+
     // Défaut de pam_faillock sur cette machine (faillock.conf sans ligne
     // active, NOTES §4) : 3 échecs = compte bloqué 600 s, sudo et TTY compris.
     readonly property int faillockDeny: 3
@@ -33,6 +39,7 @@ ShellRoot {
     // Tenu à la main : un binding sur lock.locked ne se met jamais à jour
     // (NOTES §1).
     property bool unlocking: false
+    property bool leaving: false       // mot de passe accepté : le volet se retire
     property string password: ""
     property bool busy: false          // conversation PAM en cours
     property bool responded: false     // le mot de passe a déjà été donné pour cet essai
@@ -152,6 +159,15 @@ ShellRoot {
         status = "";
         screenOffTimer.stop();
         if (screenOff) dpms.exec([dpmsScript, "on"]);
+        leaving = true;
+        leaveTimer.start();
+    }
+
+    // Laisse au volet le temps de se retirer (LockSurface : 160 ms). Le mot de
+    // passe est déjà accepté, ce délai ne retarde que l'affichage.
+    Timer { id: leaveTimer; interval: 170; onTriggered: root.release() }
+
+    function release(): void {
         if (preview) {
             Qt.quit();
             return;
@@ -266,6 +282,8 @@ ShellRoot {
                 ctx: root
                 screenWidth: surface.width
                 screenHeight: surface.height
+                cards: root.cards
+                pill: root.pill
             }
         }
     }
@@ -288,6 +306,8 @@ ShellRoot {
                 ctx: root
                 screenWidth: 1440
                 screenHeight: 900
+                cards: root.cards
+                pill: root.pill
             }
         }
     }

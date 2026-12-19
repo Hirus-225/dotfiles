@@ -1,0 +1,16 @@
+#%PAM-1.0
+# Installé dans /etc/pam.d/greetd par `./install.sh --only greeter`.
+# Même pile que /usr/lib/pam.d/gdm-password : les lignes pam_gnome_keyring
+# déverrouillent le trousseau avec le mot de passe de connexion. Sans elles,
+# VS Code, GitHub CLI, les navigateurs… ne retrouvent plus leurs secrets.
+
+auth       include                     system-local-login
+-auth      optional                    pam_gnome_keyring.so
+
+account    include                     system-local-login
+
+password   include                     system-local-login
+-password  optional                    pam_gnome_keyring.so use_authtok
+
+session    include                     system-local-login
+-session   optional                    pam_gnome_keyring.so auto_start

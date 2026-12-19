@@ -62,8 +62,11 @@ hl.config({
 -- https://wiki.hypr.land/Configuring/Basics/Variables/#misc
 hl.config({
     misc = {
-        force_default_wallpaper = -1,   -- Set to 0 or 1 to disable the anime mascot wallpapers
+        force_default_wallpaper = 0,    -- Jamais les fonds « mascotte » de Hyprland
         disable_hyprland_logo   = true, -- Désactivé : on utilise awww pour le fond d'écran
+        -- Au démarrage, avant awww : ni phrase aléatoire, ni gris par défaut.
+        disable_splash_rendering = true,
+        background_color = require("modules.colors").background or "rgb(0f1417)",
         -- Filet de secours du verrou Quickshell (~/.config/quickshell/lock) :
         -- si le client de verrouillage meurt, la session reste verrouillée ;
         -- ceci autorise un NOUVEAU client à reprendre le verrou. Depuis un TTY :

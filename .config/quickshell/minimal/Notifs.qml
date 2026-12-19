@@ -90,6 +90,16 @@ Singleton {
     readonly property var list: server.trackedNotifications.values.slice().reverse()
     readonly property int count: root.list.filter(n => !n.transient).length
 
+    // Le nombre, et lui seul, pour l'écran de verrouillage (../lock/LockCards.qml),
+    // qui tourne dans un autre processus.
+    FileView {
+        id: countFile
+        path: Quickshell.env("XDG_RUNTIME_DIR") + "/qs-notifs-count"
+        printErrors: false
+    }
+    onCountChanged: countFile.setText(String(root.count))
+    Component.onCompleted: countFile.setText(String(root.count))
+
     // --- Bulles ----------------------------------------------------------------------
     // Centres de notifications ouverts (un par écran au plus) : les bulles se
     // cachent pendant ce temps.

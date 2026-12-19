@@ -157,6 +157,10 @@ PY
 python3 -I "$HOME/.config/hypr/scripts/matugen_apps.py" \
     "$MATUGEN_OUT" "$HOME/.cache/wal/colors.json" "$(dirname "$SWAYNC_COLORS")"
 
+# --- Écran de connexion (greetd) ---
+# Copie la palette là où il peut la lire ; sans effet s'il n'est pas installé.
+"$HOME/.config/hypr/scripts/greeter_theme.sh"
+
 # --- Rechargement des composants UI ---
 
 # Plus de waybar ni de SwayOSD à recharger : la barre et l'OSD sont Quickshell,

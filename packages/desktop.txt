@@ -9,7 +9,7 @@ hyprpicker
 hyprpolkitagent
 hyprsunset
 xdg-desktop-portal
-xdg-desktop-portal-gnome
+xdg-desktop-portal-gtk
 xdg-desktop-portal-hyprland
 xdg-user-dirs
 xdg-utils
@@ -20,6 +20,10 @@ qt6-svg
 qt6-imageformats
 qt6-multimedia
 libnotify
+
+# Écran de connexion (copié dans /etc/greetd par « install.sh --only greeter »)
+greetd
+gnome-keyring
 
 # Fond d'écran et couleurs (pywal et matugen sont dans aur.txt)
 awww
@@ -49,6 +53,7 @@ networkmanager
 blueman
 bluez
 bluez-utils
+bluez-obex
 
 # Applis appelées par les raccourcis
 kitty

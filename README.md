@@ -32,6 +32,32 @@ root et appelle `sudo` lui-même.
 remplacé par le lien. Les fichiers que le dépôt ignore exprès (voir plus bas) sont repris de
 l'ancien dossier, pour qu'ils continuent de servir.
 
+## Écran de connexion (greetd + Quickshell)
+
+Même apparence que l'écran de verrouillage. Les sources sont dans `greeter/` ; à relancer après
+chaque modification de ce dossier ou de `.config/quickshell/lock/LockSurface.qml` :
+
+```sh
+./install.sh --only greeter
+```
+
+Cette étape copie tout dans `/etc/greetd` et `/etc/pam.d/greetd`, mais **n'active rien**. Sur une
+machine neuve, désactiver d'abord l'éventuel gestionnaire en place, puis (sans `--now`, qui
+fermerait la session en cours) :
+
+```sh
+sudo systemctl enable greetd
+ls -l /etc/systemd/system/display-manager.service   # doit pointer vers greetd.service
+reboot
+```
+
+Si l'interface graphique échoue, une invite texte (`agreety`) prend le relais. En dernier recours,
+depuis une console (Ctrl+Alt+F3) : se connecter puis lancer `start-hyprland`. Les messages de la
+session sont dans `$XDG_RUNTIME_DIR/hyprland-session.log`.
+
+Attention : en mode texte, le clavier suit `/etc/vconsole.conf`, pas la disposition us/mac de
+Hyprland. Aperçu sans rien installer : `QS_GREETER_PREVIEW=1 qs -p greeter/quickshell`.
+
 ## Comment c'est organisé
 
 Le dépôt reproduit l'arborescence de `$HOME` : `.config/hypr` ici devient `~/.config/hypr`
@@ -46,6 +72,7 @@ packages/desktop.txt  le bureau : Hyprland, Quickshell, outils des scripts, poli
 packages/apps.txt     applications du quotidien (sautées avec --no-apps)
 packages/aur.txt      AUR : pywal, matugen, waypaper, puis les applis après « @apps »
 packages/macbook.txt  pilotes du MacBook (avec --macbook)
+greeter/              écran de connexion, copié dans /etc/greetd (--only greeter)
 .config/…             les configs
 .local/…              powermenu.sh, et les deux fichiers qui désactivent swaync
 ```
