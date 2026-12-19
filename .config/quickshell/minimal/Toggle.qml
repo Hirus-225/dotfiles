@@ -28,6 +28,16 @@ Item {
     property int toggleState: Toggle.State.Invalid
     property string icon: ""
 
+    // Deux habillages pour un même bouton :
+    //   - tuile : `title` (et `detail`) écrits à côté de l'icône, pour ce qui a
+    //     un état à nommer — le réseau, l'appareil connecté ;
+    //   - pastille : l'icône seule, avec une `caption` dessous.
+    property string title: ""
+    property string detail: ""
+    property string caption: ""
+
+    readonly property bool wide: root.title !== ""
+
     signal toggled()
 
     // --- Bande d'expansion optionnelle --------------------------------------
@@ -54,7 +64,7 @@ Item {
     readonly property bool canExpand:
         root.expandable && root.toggleState === Toggle.State.On
 
-    implicitHeight: 44
+    implicitHeight: body.height + (root.caption !== "" ? 20 : 0)
     implicitWidth: 96
 
     // Seuil d'affichage de l'attente.
@@ -116,8 +126,11 @@ Item {
     Rectangle {
         id: body
 
-        anchors.fill: parent
-        radius: height / 2
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        height: root.wide ? 54 : 44
+        radius: root.wide ? 16 : height / 2
 
         color: {
             if (root.face === Toggle.State.Invalid) return Theme.alert;
@@ -152,16 +165,47 @@ Item {
         }
 
         StyledText {
+            id: glyph
+
             anchors.verticalCenter: parent.verticalCenter
-            anchors.horizontalCenter: parent.horizontalCenter
-            // Centrée sur ce qui RESTE de la tuile, pas sur la tuile entière.
-            anchors.horizontalCenterOffset: root.expandable ? -root.stripWidth / 2 : 0
+            // Pastille : centrée sur ce qui RESTE à gauche de la bande. Tuile :
+            // centrée dans une colonne fixe, pour que les textes de deux tuiles
+            // voisines commencent au même endroit quelle que soit l'icône.
+            x: ((root.wide ? 42 : parent.width - (root.expandable ? root.stripWidth : 0)) - width) / 2
 
             text: root.icon
             color: root.face === Toggle.State.On || root.face === Toggle.State.Invalid
                    ? Theme.accentFg
                    : Theme.fg
             font.pixelSize: Theme.fontSize + 3
+        }
+
+        Column {
+            visible: root.wide
+
+            anchors.left: parent.left
+            anchors.leftMargin: 42
+            anchors.right: parent.right
+            anchors.rightMargin: root.expandable ? root.stripWidth + 6 : 12
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 1
+
+            StyledText {
+                width: parent.width
+                text: root.title
+                elide: Text.ElideRight
+                color: glyph.color
+                font.bold: true
+            }
+            StyledText {
+                width: parent.width
+                visible: text !== ""
+                text: root.detail
+                elide: Text.ElideRight
+                color: glyph.color
+                opacity: 0.75
+                font.pixelSize: Theme.fontSize - 2
+            }
         }
 
         // Frontière de la bande. Même construction que celle du Slider : le
@@ -175,7 +219,7 @@ Item {
             height: parent.height * 0.42
             anchors.verticalCenter: parent.verticalCenter
 
-            color: Theme.accentFg
+            color: glyph.color
             opacity: 0.35
         }
 
@@ -202,6 +246,21 @@ Item {
                 NumberAnimation { duration: 140; easing.type: Easing.OutQuad }
             }
         }
+    }
+
+    // Suit l'atténuation de la pastille : une source absente a un nom, mais
+    // pas plus lisible que son bouton.
+    StyledText {
+        visible: root.caption !== ""
+
+        anchors.top: body.bottom
+        anchors.topMargin: 5
+        anchors.horizontalCenter: parent.horizontalCenter
+
+        text: root.caption
+        color: root.face === Toggle.State.On ? Theme.fg : Theme.fgSecondary
+        opacity: body.opacity
+        font.pixelSize: Theme.fontSize - 3
     }
 
     MouseArea {
