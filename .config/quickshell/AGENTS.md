@@ -164,12 +164,19 @@ wraps it in `flock -n $XDG_RUNTIME_DIR/qs-lock.flock`: closing the lid fires two
 second guard, an instance whose lock the compositor hasn't granted within 5 s quits. Kept out of `minimal/` on
 purpose: ext-session-lock keeps the session locked if the client dies, so the lock must not share
 a process with the bar or its hot reloads. `lock/Theme.qml`, `lock/StyledText.qml` and `lock/Glyphs.qml`
-are symlinks to `minimal/`. Caps Lock state: `hyprctl devices -j` (at lock and on each Caps Lock
+are symlinks to `minimal/`, as are `Media.qml` and `MediaCard.qml`. Layout (since 2026-12-19): an opaque
+left panel (clock, week, cards, password field) and the **sharp** wallpaper on the right, no text on the image.
+`LockCards.qml` (`PowerRow.qml`, shared with the greeter, then player + notification **count only**, never content) and `StatusPill.qml` (Wi-Fi, battery)
+are loaded by async `Loader`s so a broken card never takes the password field down. The count comes from
+`$XDG_RUNTIME_DIR/qs-notifs-count`, written by `minimal/Notifs.qml`. After a crash Quickshell re-execs itself
+(same PID, so flock holds) unless it lived < 10 s; `lock_cmd` then starts `QS_LOCK_SAFE=1` (field only).
+Pointer activity must compare positions: `HoverHandler.onPointChanged` also fires on scene animations. Caps Lock state: `hyprctl devices -j` (at lock and on each Caps Lock
 press, throttled to 1/s while typing) plus letter case vs Shift, since Quickshell exposes no
 keyboard state; the same query gives the active keymap of Hyprland's `main` (last-used) keyboard.
 The lock turns the screen off after 30 s idle and back on at the first key/mouse move, via
-`~/.config/hypr/scripts/dpms.sh` (never in preview). Background: `~/.cache/wal/lock_wallpaper.jpg`,
-pre-blurred by `~/.config/hypr/scripts/lock_wallpaper.sh`, falling back to `current_wallpaper.png`. Never run `qs -c lock` without `QS_LOCK_PREVIEW=1` to test: it really locks.
+`~/.config/hypr/scripts/dpms.sh` (never in preview). Background: `~/.cache/wal/lock_wallpaper_sharp.jpg`
+(pre-scaled by `~/.config/hypr/scripts/lock_wallpaper.sh`), falling back to the blurred
+`lock_wallpaper.jpg` (also hyprlock's), then `current_wallpaper.png`. Never run `qs -c lock` without `QS_LOCK_PREVIEW=1` to test: it really locks.
 `QS_LOCK_PAMDIR` (preview only) points PAM at a `pam_permit`/`pam_deny` test stack.
 
 **Additions of 2026-12-17.**
@@ -235,3 +242,9 @@ is built on.
   in `NOTES-mesures.md` §S9–§S12.
 - **JetBrainsMono Nerd Font** — hardcoded in `Theme.fontFamily`.
 - The clock is formatted with an explicit `fr_FR` locale, independent of the system locale.
+
+## Login screen (`~/Projets/dotfiles/greeter`)
+
+The greetd login screen symlinks `lock/LockSurface.qml`, `lock/StatusPill.qml`, `lock/PowerRow.qml`, `minimal/Theme.qml`, `StyledText.qml` and
+`Glyphs.qml`, and gets real copies in `/etc/greetd`. After changing any of them, run
+`./install.sh --only greeter`. Its `shell.qml` must keep exposing every `ctx` member LockSurface uses.
