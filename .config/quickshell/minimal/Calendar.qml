@@ -1,14 +1,12 @@
 import QtQuick
 import QtQuick.Controls
 
-// Grille du mois. Ce module ne sait NI où il est affiché, ni dans quoi : il
-// n'a pas d'anchors, il expose implicitWidth / implicitHeight et c'est son
-// parent qui le pose. CalendarPopup.qml est le seul fichier qui décide d'un
-// placement.
+// Calendrier : carte du jour en haut, grille du mois dessous. Ce module ne
+// sait NI où il est affiché, ni dans quoi : il n'a pas d'anchors, il expose
+// implicitWidth / implicitHeight et c'est son parent qui le pose.
+// CalendarPopup.qml est le seul fichier qui décide d'un placement.
 //
-// Vérifié sur cette machine (Qt 6.11.2, Quickshell 0.3.1) : MonthGrid et
-// DayOfWeekRow sont bien exposés par QtQuick.Controls (déclarés en 6.3 dans
-// Basic/qmldir), et s'importent sans incident dans le moteur de Quickshell.
+// MonthGrid, DayOfWeekRow et WeekNumberColumn viennent de QtQuick.Controls.
 //
 // Aucun timer : le LazyLoader détruit et reconstruit ce module à chaque
 // ouverture, donc `today` est relu à la construction. Un shell laissé ouvert
@@ -17,213 +15,454 @@ import QtQuick.Controls
 Item {
     id: root
 
+    readonly property var fr: Qt.locale("fr_FR")
+
     // La date du jour, figée à la construction — voir ci-dessus.
     readonly property date today: new Date()
 
+    // Le jour que décrit la carte. Aujourd'hui tant qu'on n'a rien cliqué.
+    property date selected: root.today
+
     // Le mois AFFICHÉ, qui n'est plus celui du jour dès le premier clic de
     // navigation. 0-base : c'est la convention de MonthGrid.month ET celle de
-    // Date.getMonth(), vérifiées identiques (month: 8 → « septembre »). Aucune
-    // conversion ±1 à faire nulle part, et donc aucune à oublier quelque part.
+    // Date.getMonth(). Aucune conversion ±1 à faire nulle part.
     property int shownYear: root.today.getFullYear()
     property int shownMonth: root.today.getMonth()
 
-    // Trackpad, pas souris de précision : les deux zones de navigation font
-    // 30x30, au-dessus du plancher de 26.
-    readonly property int cellWidth: 30
-    readonly property int cellHeight: 26
+    readonly property int todayIndex: root.dayIndex(root.today)
+    readonly property int selectedIndex: root.dayIndex(root.selected)
+    // Calculé depuis les dates et pas depuis les deux indices ci-dessus :
+    // comparés ici, ceux-ci laissaient la liaison figée à false à l'ouverture.
+    readonly property bool atHome: root.dayIndex(root.selected) === root.dayIndex(root.today)
+        && root.shownYear === root.today.getFullYear()
+        && root.shownMonth === root.today.getMonth()
+
+    readonly property int cellWidth: 38
+    readonly property int cellHeight: 34
+    readonly property int weekWidth: 30
     readonly property int navSize: 30
     readonly property int pad: 14
+    readonly property int innerWidth: root.weekWidth + 7 * root.cellWidth
 
-    implicitWidth: content.implicitWidth + 2 * root.pad
+    implicitWidth: root.innerWidth + 2 * root.pad
     implicitHeight: content.implicitHeight + 2 * root.pad
 
-    // Le décalage passe par un objet Date et par son débordement, pas par une
-    // arithmétique modulo écrite à la main : `new Date(2026, 12, 1)` vaut
-    // janvier 2027 et `new Date(2026, -1, 1)` vaut décembre 2025 — les deux
-    // vérifiés. Décembre +1 et janvier -1 ne sont donc pas des cas
-    // particuliers, ils n'existent pas.
-    function shift(delta: int): void {
-        const d = new Date(root.shownYear, root.shownMonth + delta, 1);
+    // --- Calculs de dates ---------------------------------------------------
+    // Numéro de jour absolu. Passe par UTC : en heure locale, un changement
+    // d'heure donne une journée de 23 h et un écart faux d'un jour.
+    function indexOf(y: int, m: int, d: int): int {
+        return Math.round(Date.UTC(y, m, d) / 86400000);
+    }
+    function dayIndex(d: date): int {
+        return root.indexOf(d.getFullYear(), d.getMonth(), d.getDate());
+    }
+
+    // Semaine ISO : celle du jeudi de la même semaine (lundi en premier).
+    function isoWeek(d: date): int {
+        const thursday = new Date(d.getFullYear(), d.getMonth(),
+                                  d.getDate() + 3 - (d.getDay() + 6) % 7);
+        const first = root.indexOf(thursday.getFullYear(), 0, 1);
+        return 1 + Math.floor((root.dayIndex(thursday) - first) / 7);
+    }
+
+    function capitalized(s: string): string {
+        return s.charAt(0).toUpperCase() + s.slice(1);
+    }
+
+    function distanceText(days: int): string {
+        if (days === 0) return "Aujourd'hui";
+        if (days === 1) return "Demain";
+        if (days === -1) return "Hier";
+        return days > 0 ? "Dans " + days + " jours" : "Il y a " + -days + " jours";
+    }
+
+    // --- Navigation ---------------------------------------------------------
+    // Le débordement de Date gère les changements d'année : le mois 12 est
+    // janvier suivant, le mois -1 décembre précédent.
+    function show(year: int, month: int): void {
+        const d = new Date(year, month, 1);
+        const delta = (d.getFullYear() - root.shownYear) * 12
+                    + d.getMonth() - root.shownMonth;
+        if (delta === 0) return;
         root.shownYear = d.getFullYear();
         root.shownMonth = d.getMonth();
+        // Le nouveau mois arrive du côté vers lequel on avance.
+        slide.from = delta > 0 ? 18 : -18;
+        monthChange.restart();
+    }
+    function shift(delta: int): void {
+        root.show(root.shownYear, root.shownMonth + delta);
+    }
+    function select(year: int, month: int, day: int): void {
+        root.selected = new Date(year, month, day);
+        root.show(year, month);
+    }
+    function goHome(): void {
+        root.select(root.today.getFullYear(), root.today.getMonth(), root.today.getDate());
+    }
+
+    // Défilement : un mois par cran. Le trackpad envoie une rafale de petits
+    // deltas, d'où le cumul ; le délai évite qu'un seul geste, inertie
+    // comprise, traverse l'année.
+    WheelHandler {
+        property real total: 0
+
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        onWheel: event => {
+            if (wheelPause.running) return;
+            total += event.angleDelta.y;
+            if (Math.abs(total) < 120) return;
+            root.shift(total > 0 ? -1 : 1);
+            total = 0;
+            wheelPause.start();
+        }
+    }
+    Timer { id: wheelPause; interval: 220 }
+
+    ParallelAnimation {
+        id: monthChange
+
+        NumberAnimation {
+            id: slide
+            target: monthShift; property: "x"; to: 0
+            duration: 200; easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+            target: month; property: "opacity"; from: 0; to: 1
+            duration: 200; easing.type: Easing.OutCubic
+        }
     }
 
     Column {
         id: content
 
-        anchors.centerIn: parent
-        spacing: 6
+        x: root.pad
+        y: root.pad
+        width: root.innerWidth
+        spacing: 12
 
-        // --- En-tête : mois précédent / titre / mois suivant ----------------
-        Item {
-            // Largeur prise sur la grille, PAS sur la Column : la Column tire
-            // sa largeur du plus large de ses enfants, dont cet en-tête. Un
-            // `width: content.implicitWidth` ici serait une boucle de liaison.
-            implicitWidth: grid.implicitWidth
-            implicitHeight: root.navSize
+        // --- Carte du jour --------------------------------------------------
+        // Décrit le jour sélectionné. La seule grande surface d'accent de la
+        // bulle : tout le reste se contente de petites touches.
+        Rectangle {
+            id: hero
 
-            NavButton {
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
+            width: parent.width
+            height: 112
+            radius: 12
+            color: Theme.accent
 
-                glyph: "\u{F0141}"      // chevron-gauche
-                onTriggered: root.shift(-1)
-            }
-
-            // `title` est fourni par MonthGrid et suit son locale : « décembre
-            // 2026 » puis « janvier 2027 » après un +1 — la liaison a bien été
-            // vue se réévaluer, ce n'est pas une valeur figée à la
-            // construction. Seule la capitale initiale est ajoutée ici, le
-            // français écrit les mois en minuscule.
             StyledText {
-                anchors.centerIn: parent
+                id: bigDay
 
-                text: grid.title.charAt(0).toUpperCase() + grid.title.slice(1)
-                font.pixelSize: Theme.fontSize
+                anchors.left: parent.left
+                anchors.leftMargin: 16
+                anchors.top: parent.top
+                anchors.topMargin: 6
+
+                text: root.selected.getDate()
+                color: Theme.accentFg
+                font.pixelSize: 54
+                font.bold: true
             }
 
-            NavButton {
+            Column {
+                anchors.left: bigDay.right
+                anchors.leftMargin: 14
                 anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-
-                glyph: "\u{F0142}"      // chevron-droit
-                onTriggered: root.shift(1)
-            }
-        }
-
-        // --- Ligne des jours de la semaine ----------------------------------
-        // Le locale fait DEUX choses ici, et la seconde est invisible tant
-        // qu'elle est juste : il donne les noms français, et il met lundi en
-        // première colonne (firstDayOfWeek = 1, vérifié). Sans lui, la grille
-        // resterait cohérente avec elle-même tout en étant décalée d'un jour.
-        DayOfWeekRow {
-            locale: Qt.locale("fr_FR")
-            spacing: 0
-
-            // Les deux paddings verticaux sont remis à plat un par un : le
-            // style Basic les fixe à 6 dans son propre fichier, et un
-            // `padding: 0` global ne les écrase pas.
-            padding: 0
-            topPadding: 0
-            bottomPadding: 4
-
-            // Le delegate par défaut de DayOfWeekRow est un Text nu qui prend
-            // control.font et control.palette.text, donc la police et la
-            // couleur du style Qt — pas celles de Theme. Il est remplacé pour
-            // cette seule raison.
-            delegate: StyledText {
-                required property var model
-
-                width: root.cellWidth
-                height: 20
-
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-
-                // Le modèle expose day / shortName / narrowName / longName —
-                // vérifié. shortName rend « lun. », narrowName rend « L », donc
-                // deux M et deux S indistinguables : le point de « lun. » coûte
-                // moins cher que l'ambiguïté.
-                text: model.shortName
-                color: Theme.fgVariant
-                font.pixelSize: Theme.fontSize - 2
-            }
-        }
-
-        // --- Grille du mois --------------------------------------------------
-        MonthGrid {
-            id: grid
-
-            locale: Qt.locale("fr_FR")
-            year: root.shownYear
-            month: root.shownMonth
-
-            spacing: 0
-            padding: 0
-
-            // Même motif que ci-dessus : le delegate d'origine est un Text du
-            // style Qt. Il porte en plus `opacity: model.month === control.month
-            // ? 1 : 0` — les jours des mois voisins y sont donc franchement
-            // INVISIBLES, pas atténués. La grille garde alors des trous là où
-            // la semaine déborde. Ils sont ici affichés à 0.3.
-            delegate: Item {
-                id: cell
-
-                required property var model
-
-                // Rôles vérifiés sur cette version : day, month (0-base), year,
-                // today (bool), date, weekNumber.
-                readonly property bool inMonth: cell.model.month === grid.month
-                readonly property bool isToday: cell.model.today && cell.inMonth
-
-                implicitWidth: root.cellWidth
-                implicitHeight: root.cellHeight
-
-                // La pastille est conditionnée à `inMonth` et pas au seul
-                // `today` : quand la grille d'un mois voisin affiche par
-                // débordement le jour courant, celui-ci est un jour atténué
-                // comme les autres, pas un second « aujourd'hui ».
-                Rectangle {
-                    anchors.centerIn: parent
-
-                    width: root.cellHeight
-                    height: root.cellHeight
-                    radius: width / 2
-
-                    color: Theme.accent
-                    visible: cell.isToday
-                }
+                anchors.rightMargin: 16
+                anchors.verticalCenter: bigDay.verticalCenter
+                spacing: 2
 
                 StyledText {
-                    anchors.centerIn: parent
+                    text: root.capitalized(root.selected.toLocaleString(root.fr, "dddd"))
+                    color: Theme.accentFg
+                    font.pixelSize: Theme.fontSize + 5
+                    font.bold: true
+                }
+                StyledText {
+                    text: root.capitalized(root.selected.toLocaleString(root.fr, "MMMM yyyy"))
+                    color: Theme.accentFg
+                }
+                StyledText {
+                    text: root.distanceText(root.selectedIndex - root.todayIndex)
+                    color: Theme.accentFg
+                    opacity: 0.75
+                    font.pixelSize: Theme.fontSize - 2
+                }
+            }
 
-                    text: cell.model.day
-                    color: cell.isToday ? Theme.accentFg : Theme.fg
-                    opacity: cell.inMonth ? 1 : 0.3
+            // Avancement dans l'année du jour sélectionné.
+            Item {
+                id: year
+
+                readonly property int first: root.indexOf(root.selected.getFullYear(), 0, 1)
+                readonly property int length: root.indexOf(root.selected.getFullYear() + 1, 0, 1) - year.first
+                readonly property int day: root.selectedIndex - year.first + 1
+
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.leftMargin: 16
+                anchors.rightMargin: 16
+                anchors.bottomMargin: 12
+                height: 22
+
+                StyledText {
+                    anchors.left: parent.left
+                    text: "Semaine " + root.isoWeek(root.selected)
+                    color: Theme.accentFg
+                    font.pixelSize: Theme.fontSize - 2
+                }
+                StyledText {
+                    anchors.right: parent.right
+                    text: "Jour " + year.day + " sur " + year.length
+                    color: Theme.accentFg
+                    font.pixelSize: Theme.fontSize - 2
+                }
+
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+                    height: 4
+                    radius: 2
+                    color: Theme.accentFg
+                    opacity: 0.22
+                }
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    width: parent.width * year.day / year.length
+                    height: 4
+                    radius: 2
+                    color: Theme.accentFg
+
+                    Behavior on width {
+                        NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
+                    }
+                }
+            }
+        }
+
+        // --- En-tête du mois ------------------------------------------------
+        Item {
+            width: parent.width
+            height: root.navSize
+
+            StyledText {
+                anchors.left: parent.left
+                anchors.leftMargin: 6
+                anchors.verticalCenter: parent.verticalCenter
+
+                // `title` est fourni par MonthGrid et suit son locale ; le
+                // français écrit les mois en minuscule.
+                text: root.capitalized(grid.title)
+                font.pixelSize: Theme.fontSize + 2
+                font.bold: true
+            }
+
+            Row {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 4
+
+                // Retour à aujourd'hui, présent seulement quand on s'en est
+                // éloigné.
+                NavButton {
+                    visible: !root.atHome
+                    glyph: "\u{F00F6}"      // md-calendar_today
+                    tint: Theme.accent
+                    onTriggered: root.goHome()
+                }
+                NavButton {
+                    glyph: "\u{F0141}"      // md-chevron_left
+                    onTriggered: root.shift(-1)
+                }
+                NavButton {
+                    glyph: "\u{F0142}"      // md-chevron_right
+                    onTriggered: root.shift(1)
+                }
+            }
+        }
+
+        // --- Mois -----------------------------------------------------------
+        Item {
+            id: month
+
+            width: parent.width
+            height: days.height + grid.height
+            transform: Translate { id: monthShift }
+
+            // Le locale donne les noms français ET met lundi en première
+            // colonne.
+            //
+            // Les paddings sont remis à plat un par un : le style Basic les
+            // fixe dans son propre fichier, et un `padding: 0` global ne les
+            // écrase pas. Même chose pour WeekNumberColumn.
+            DayOfWeekRow {
+                id: days
+
+                x: root.weekWidth
+                locale: root.fr
+                spacing: 0
+                padding: 0
+                topPadding: 0
+                bottomPadding: 4
+
+                // Delegates remplacés partout : ceux d'origine prennent la
+                // police et la couleur du style Qt, pas celles de Theme.
+                delegate: StyledText {
+                    required property var model
+
+                    width: root.cellWidth
+                    height: 20
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+
+                    // shortName (« lun. ») et pas narrowName : deux M et deux
+                    // S seraient indistinguables.
+                    text: model.shortName
+                    color: model.day === 0 || model.day === 6 ? Theme.accent : Theme.fgVariant
+                    font.pixelSize: Theme.fontSize - 2
+                }
+            }
+
+            WeekNumberColumn {
+                anchors.top: grid.top
+                width: root.weekWidth
+                height: grid.height
+
+                locale: root.fr
+                year: root.shownYear
+                month: root.shownMonth
+                spacing: 0
+                padding: 0
+                leftPadding: 0
+                rightPadding: 0
+
+                delegate: StyledText {
+                    required property var model
+
+                    width: root.weekWidth
+                    height: root.cellHeight
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+
+                    text: model.weekNumber
+                    color: Theme.fgDim
+                    font.pixelSize: Theme.fontSize - 3
+                }
+            }
+
+            MonthGrid {
+                id: grid
+
+                x: root.weekWidth
+                anchors.top: days.bottom
+
+                locale: root.fr
+                year: root.shownYear
+                month: root.shownMonth
+                spacing: 0
+                padding: 0
+
+                delegate: Item {
+                    id: cell
+
+                    required property var model
+
+                    readonly property int index: root.indexOf(model.year, model.month, model.day)
+                    readonly property bool inMonth: model.month === grid.month
+                    readonly property bool isToday: cell.index === root.todayIndex && cell.inMonth
+                    readonly property bool isSelected: cell.index === root.selectedIndex && cell.inMonth
+                    // L'indice 0 (1er janvier 1970) est un jeudi.
+                    readonly property bool isWeekend: (cell.index + 3) % 7 >= 5
+                    // Semaine d'aujourd'hui : même lundi.
+                    readonly property bool inThisWeek:
+                        Math.floor((cell.index + 3) / 7) === Math.floor((root.todayIndex + 3) / 7)
+
+                    implicitWidth: root.cellWidth
+                    implicitHeight: root.cellHeight
+
+                    // Bandeau de la semaine en cours, d'un seul tenant : seules
+                    // les cases des bords sont arrondies.
+                    Rectangle {
+                        readonly property int column: (cell.index + 3) % 7
+
+                        anchors.fill: parent
+                        anchors.topMargin: 1
+                        anchors.bottomMargin: 1
+                        visible: cell.inThisWeek
+                        color: Theme.fgSurface
+                        topLeftRadius: column === 0 ? height / 2 : 0
+                        bottomLeftRadius: topLeftRadius
+                        topRightRadius: column === 6 ? height / 2 : 0
+                        bottomRightRadius: topRightRadius
+                    }
+
+                    // Aujourd'hui : pastille pleine. Jour choisi : anneau.
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: root.cellHeight - 4
+                        height: width
+                        radius: width / 2
+                        color: cell.isToday ? Theme.accent
+                             : zone.containsMouse ? Theme.fgHover
+                             : "transparent"
+                        border.width: cell.isSelected && !cell.isToday ? 2 : 0
+                        border.color: Theme.accent
+                    }
+
+                    StyledText {
+                        anchors.centerIn: parent
+                        text: cell.model.day
+                        color: cell.isToday    ? Theme.accentFg
+                             : !cell.inMonth   ? Theme.fgUnavailable
+                             : cell.isWeekend  ? Theme.fgSecondary
+                                               : Theme.fg
+                        font.bold: cell.isToday || cell.isSelected
+                    }
+
+                    // Un jour d'un mois voisin emmène dans ce mois.
+                    MouseArea {
+                        id: zone
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.select(cell.model.year, cell.model.month, cell.model.day)
+                    }
                 }
             }
         }
     }
 
-    // Bouton de navigation. Déclaré en composant local et pas dans un fichier à
-    // part : il n'a aucun sens hors de cet en-tête, et un .qml à plat dans
-    // minimal/ est enregistré globalement par Quickshell — ce serait un
-    // composant public pour un usage privé.
-    component NavButton: Item {
+    // Bouton de l'en-tête. Composant local et pas un fichier à part : un .qml
+    // à plat dans minimal/ est enregistré globalement par Quickshell.
+    component NavButton: Rectangle {
         id: navRoot
 
         property string glyph
+        property color tint: Theme.fg
         signal triggered()
 
-        implicitWidth: root.navSize
-        implicitHeight: root.navSize
+        width: root.navSize
+        height: root.navSize
+        radius: width / 2
+        color: navZone.containsMouse ? Theme.fgHover : Theme.fgSurface
+
+        Behavior on color { ColorAnimation { duration: 120 } }
 
         StyledText {
             anchors.centerIn: parent
-
             text: navRoot.glyph
-            color: Theme.fg
-
-            // Un cran au-dessus de la taille du texte : à Theme.fontSize le
-            // chevron se lit comme un caractère de la ligne, pas comme la cible
-            // qu'il est. La zone cliquable ne bouge pas pour autant — elle fait
-            // la taille du NavButton, pas celle du glyphe.
+            color: navRoot.tint
             font.pixelSize: Theme.fontSize + 3
-            opacity: zone.containsMouse ? 1 : 0.55
-
-            Behavior on opacity {
-                NumberAnimation { duration: 120; easing.type: Easing.OutQuad }
-            }
         }
 
         MouseArea {
-            id: zone
-
+            id: navZone
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            acceptedButtons: Qt.LeftButton
-
             onClicked: navRoot.triggered()
         }
     }
