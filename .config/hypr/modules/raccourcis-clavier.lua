@@ -31,6 +31,8 @@ hl.bind(mainMod .. " + SHIFT + P", hl.dsp.window.pin({ action = "toggle" }))
 hl.bind(mainMod .. " + SHIFT + Return", hl.dsp.exec_cmd("kitty --class floating_kitty"))
 
 hl.bind(mainMod .. " + SHIFT + Space", hl.dsp.exec_cmd("1password --quick-access"))
+-- Choix de l'IA (Claude / ChatGPT) puis ouverture de l'application.
+hl.bind(mainMod .. " + I", hl.dsp.exec_cmd("~/.config/hypr/scripts/ai_picker.sh"))
 -- Tout verrouillage passe par logind → hypridle lock_cmd : un seul point
 -- d'entrée, donc jamais deux clients de verrouillage (NOTES-lockscreen §5).
 hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("loginctl lock-session"))
