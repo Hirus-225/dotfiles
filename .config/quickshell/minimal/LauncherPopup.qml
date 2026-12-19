@@ -9,7 +9,7 @@ import QtQuick
 // Tout se pilote au clavier depuis le champ de recherche, qui a le focus dès
 // l'ouverture :
 //   ↑ ↓ / Pg↑ Pg↓  sélection          Entrée     ouvrir / copier / exécuter
-//   ← →            (grille des fonds d'écran) image voisine
+//   ← →            (fonds d'écran, alimentation) tuile voisine
 //   ← →            (paramètres) régler la ligne sélectionnée
 //   Tab / Maj+Tab  onglet suivant     Ctrl+1..5  onglet direct
 //   Maj+Suppr      effacer l'entrée du presse-papiers sélectionnée
@@ -30,13 +30,16 @@ Popup {
     bubbleWidth: 720
     bubbleHeight: content.implicitHeight + 2 * root.pad
 
-    // L'onglet des fonds d'écran est une GRILLE de miniatures, celui des
-    // paramètres sa propre liste (SettingsView), les trois autres une liste.
+    // L'onglet des fonds d'écran est une GRILLE de miniatures, l'alimentation
+    // une rangée de tuiles (PowerTiles), les paramètres leur propre liste
+    // (SettingsView), les deux autres une liste.
     // Tout ce qui déplace ou lit la sélection passe par `view`, qui désigne
     // celle qui est affichée.
     readonly property bool gridMode: Launcher.tab === "wallpapers"
     readonly property bool settingsMode: Launcher.tab === "settings"
-    readonly property var view: root.gridMode ? grid : root.settingsMode ? root.settings : list
+    readonly property bool powerMode: Launcher.tab === "power"
+    readonly property bool listMode: !root.gridMode && !root.settingsMode && !root.powerMode
+    readonly property var view: root.gridMode ? grid : root.powerMode ? power : root.settingsMode ? root.settings : list
 
     // La vue des paramètres n'existe que sur son onglet (Loader plus bas) :
     // l'ouverture la plus fréquente, Super+Espace, ne la construit pas.
@@ -56,6 +59,7 @@ Popup {
         root.confirming = "";
         list.currentIndex = 0;
         grid.currentIndex = 0;
+        power.currentIndex = 0;
         if (Launcher.tab === "clipboard") Launcher.refreshClipboard();
         if (Launcher.tab === "settings") Settings.refreshMonitors();
         if (Launcher.tab === "wallpapers") Launcher.refreshWallpapers();
@@ -113,7 +117,7 @@ Popup {
 
     function iconFor(icon: string): string { return AppIcons.forIcon(icon); }
 
-    // Une seule forme de ligne pour les trois onglets : le délégué n'a pas à
+    // Une seule forme de ligne pour tous les onglets : le délégué n'a pas à
     // savoir d'où vient ce qu'il affiche.
     readonly property var items: {
         const q = root.norm(root.query.trim());
@@ -394,14 +398,14 @@ Popup {
                     const ctrl = event.modifiers & Qt.ControlModifier;
                     const shift = event.modifiers & Qt.ShiftModifier;
 
-                    // En grille, ↑↓ sautent une rangée et ←→ une image. Dans
+                    // En grille, ↑↓ sautent une rangée et ←→ une tuile. Dans
                     // les listes, ←→ restent au champ (déplacer le curseur).
                     const step = root.gridMode ? root.columns : 1;
 
                     if (event.key === Qt.Key_Down)             root.move(step);
                     else if (event.key === Qt.Key_Up)          root.move(-step);
-                    else if (root.gridMode && event.key === Qt.Key_Right) root.move(1);
-                    else if (root.gridMode && event.key === Qt.Key_Left)  root.move(-1);
+                    else if ((root.gridMode || root.powerMode) && event.key === Qt.Key_Right) root.move(1);
+                    else if ((root.gridMode || root.powerMode) && event.key === Qt.Key_Left)  root.move(-1);
                     else if (root.settingsMode && event.key === Qt.Key_Right) root.settings?.adjust(1);
                     else if (root.settingsMode && event.key === Qt.Key_Left)  root.settings?.adjust(-1);
                     else if (event.key === Qt.Key_PageDown)    root.move(root.maxRows * step);
@@ -445,13 +449,13 @@ Popup {
 
             width: parent.width
             height: root.rowHeight * Math.max(1, Math.min(count, root.maxRows))
-            visible: !root.gridMode && !root.settingsMode
+            visible: root.listMode
 
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             keyNavigationEnabled: false   // le champ de recherche s'en charge
 
-            model: root.gridMode || root.settingsMode ? [] : root.items
+            model: root.listMode ? root.items : []
 
             highlightMoveDuration: 120
             highlight: Rectangle {
@@ -466,8 +470,6 @@ Popup {
                 required property int index
 
                 readonly property bool selected: ListView.isCurrentItem
-                readonly property bool armed:
-                    modelData.kind === "power" && root.confirming === modelData.action.id
 
                 width: ListView.view.width
                 height: root.rowHeight
@@ -500,9 +502,7 @@ Popup {
                         visible: row.modelData.icon === ""
                         text: row.modelData.glyph
                         font.pixelSize: row.modelData.kind === "emoji" ? 22 : Theme.fontSize + 4
-                        color: row.armed    ? Theme.alert
-                             : row.selected ? Theme.accent
-                                            : Theme.fgSecondary
+                        color: row.selected ? Theme.accent : Theme.fgSecondary
                     }
                 }
 
@@ -518,17 +518,15 @@ Popup {
                         width: parent.width
                         elide: Text.ElideRight
                         text: row.modelData.title
-                        color: row.armed ? Theme.alert : Theme.fg
                     }
 
                     StyledText {
                         width: parent.width
                         visible: text !== ""
                         elide: Text.ElideRight
-                        text: row.armed ? "Entrée ou clic encore une fois pour confirmer"
-                                        : row.modelData.subtitle
+                        text: row.modelData.subtitle
                         font.pixelSize: Theme.fontSize - 2
-                        color: row.armed ? Theme.alert : Theme.fgSecondary
+                        color: Theme.fgSecondary
                     }
                 }
 
@@ -542,10 +540,7 @@ Popup {
                     // « entre » sous lui sans que la souris ait bougé, et lui
                     // volerait la sélection.
                     onPositionChanged: {
-                        if (list.currentIndex !== row.index) {
-                            list.currentIndex = row.index;
-                            root.confirming = "";
-                        }
+                        if (list.currentIndex !== row.index) list.currentIndex = row.index;
                     }
                     onClicked: root.activate(row.index)
                 }
@@ -683,6 +678,24 @@ Popup {
             }
         }
 
+        // Alimentation ----------------------------------------------------------------
+        PowerTiles {
+            id: power
+
+            width: parent.width
+            visible: root.powerMode
+            model: root.powerMode ? root.items : []
+            confirming: root.confirming
+
+            onPicked: i => { power.currentIndex = i; root.confirming = ""; }
+            onActivated: i => {
+                // Un clic sans mouvement préalable vise une autre tuile que la
+                // sélection : elles doivent désigner la même action.
+                power.currentIndex = i;
+                root.activate(i);
+            }
+        }
+
         // Paramètres ------------------------------------------------------------------
         Loader {
             id: settingsLoader
@@ -703,8 +716,9 @@ Popup {
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
 
-            text: root.settingsMode ? "↑↓ naviguer · ←→ régler · Entrée valider · Tab onglet · Échap fermer"
-                : (root.gridMode ? "←↑↓→" : "↑↓") + " naviguer · Entrée "
+            text: root.confirming !== "" ? "Entrée ou clic encore une fois pour confirmer · ←→ annuler"
+                : root.settingsMode ? "↑↓ naviguer · ←→ régler · Entrée valider · Tab onglet · Échap fermer"
+                : (root.gridMode ? "←↑↓→" : root.powerMode ? "←→" : "↑↓") + " naviguer · Entrée "
                 + (Launcher.tab === "apps"       ? "ouvrir"
                  : Launcher.tab === "clipboard"  ? "copier"
                  : Launcher.tab === "wallpapers" ? "appliquer"
@@ -712,7 +726,7 @@ Popup {
                 + (Launcher.tab === "clipboard" ? " · Maj+Suppr effacer" : "")
                 + " · Tab onglet · Échap fermer"
             font.pixelSize: Theme.fontSize - 3
-            color: Theme.fgDim
+            color: root.confirming !== "" ? Theme.alert : Theme.fgDim
         }
     }
 }
