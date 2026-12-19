@@ -50,6 +50,13 @@ hl.bind(
 
 -- Alimentation : onglet du lanceur, repli sur l'ancien powermenu.sh (Rofi).
 hl.bind(mainMod .. " + Escape", hl.dsp.exec_cmd(launcher .. "power || /home/zogoue_charles/.local/bin/powermenu.sh"))
+-- Bouton d'alimentation physique : même menu, au lieu d'éteindre aussitôt (logind
+-- est neutralisé par scripts/power_button.sh). `open` et pas `toggle` : le bouton
+-- est déclaré par deux périphériques, un appui reçu en double refermerait le menu.
+hl.bind(
+	"XF86PowerOff",
+	hl.dsp.exec_cmd("qs ipc -c minimal call launcher open power || /home/zogoue_charles/.local/bin/powermenu.sh")
+)
 
 -- Paramètres (audio, écrans, énergie) : onglet du lanceur, sans repli.
 hl.bind(mainMod .. " + comma", hl.dsp.exec_cmd(launcher .. "settings"))

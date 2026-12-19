@@ -35,6 +35,9 @@ There is no build or test step.
 - **DPMS: `hyprctl dispatch dpms on|off` does NOT work with the Lua config** (hyprctl hands the line
   to `hl.dispatch()`, which fails to parse it). Use `scripts/dpms.sh on|off`, which sends
   `hl.dsp.dpms({ action = "..." })`. hypridle and the Quickshell lock both go through it.
+- **Power button**: `scripts/power_button.sh` (autostart) holds a logind `handle-power-key` inhibitor for the
+  lifetime of Hyprland; the `XF86PowerOff` bind opens the launcher's power tab. Without the inhibitor,
+  logind powers off at once. On the greeter (no inhibitor) the button still powers off.
 - `hyprctl reload && pkill hypridle && hypridle &` — apply `hypridle.conf` changes.
 - Permission changes (`modules/permissions.lua`) require a full Hyprland **restart**, not a reload — they are not applied on the fly.
 

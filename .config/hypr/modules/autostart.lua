@@ -9,6 +9,8 @@
 hl.on("hyprland.start", function()
 	hl.exec_cmd("qs -c minimal -d")
 	-- hl.exec_cmd("~/.config/waybar/scripts/launch.sh")
+	-- Le bouton d'alimentation ouvre un menu au lieu d'éteindre (logind).
+	hl.exec_cmd("~/.config/hypr/scripts/power_button.sh")
 	hl.exec_cmd("nm-applet --indicator") -- Wi-Fi
 	hl.exec_cmd("blueman-applet") -- Bluetooth
 	hl.exec_cmd("awww-daemon 2>/dev/null &")
