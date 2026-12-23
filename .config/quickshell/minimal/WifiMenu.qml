@@ -20,6 +20,9 @@ Column {
 
     spacing: 6
 
+    // Réseaux visibles sans défiler : plus dans la fenêtre Paramètres.
+    property alias rows: list.rows
+
     // --- État de la tentative en cours ---------------------------------------
     // `pending` : le réseau dont le champ de mot de passe est ouvert.
     // `attemptOn` : le réseau qu'on a demandé à connecter.

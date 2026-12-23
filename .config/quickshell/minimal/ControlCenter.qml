@@ -136,8 +136,8 @@ Popup {
                 }
             }
 
-            // Vers l'onglet Paramètres du lanceur (audio, écrans, énergie) :
-            // les réglages rares, qui n'ont pas leur place dans ce panneau.
+            // Vers la fenêtre Paramètres (settings/SettingsWindow.qml) : les
+            // réglages rares, qui n'ont pas leur place dans ce panneau.
             Rectangle {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
@@ -157,7 +157,7 @@ Popup {
                 TapHandler {
                     onTapped: {
                         root.close();
-                        Launcher.show("settings");
+                        SettingsUi.show("");
                     }
                 }
             }

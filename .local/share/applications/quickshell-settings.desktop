@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Paramètres
+Comment=Réglages du système : réseau, écrans, son, énergie, clavier…
+Exec=qs ipc -c minimal call settings open network
+Icon=preferences-system
+Categories=Settings;
+Keywords=réglages;configuration;préférences;settings;

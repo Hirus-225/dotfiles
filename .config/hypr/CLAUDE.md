@@ -45,7 +45,7 @@ Errors also land in `journalctl --user -xe -t Hyprland` and `hyprctl configerror
 
 ## Architecture
 
-`hyprland.lua` is the entrypoint. It does nothing but `require` the modules in a fixed order, so **order matters** — colors must load before the modules that consume them. Order: monitors → my_programs → autostart → variables → permissions → colors → apparence → animations → input → raccourcis-clavier → media-controls → workspaces.
+`hyprland.lua` is the entrypoint. It does nothing but `require` the modules in a fixed order, so **order matters** — colors must load before the modules that consume them. Order: monitors → my_programs → autostart → variables → permissions → colors → apparence → animations → input → raccourcis-clavier → media-controls → workspaces → reglages.
 
 `require` is rooted at the config directory (`package.path` starts with `~/.config/hypr/?.lua`), so submodules are addressed with a dot: `require("modules.colors")`.
 
@@ -70,11 +70,14 @@ The authoritative, version-matched API reference is installed locally — prefer
 
 ## Generated settings (`generated/`)
 
-Written **only** by the Quickshell settings tab (`~/.config/quickshell/minimal/Settings.qml`), always
+Written **only** by the Quickshell settings (`~/.config/quickshell/minimal/Settings.qml`, `HyprSettings.qml`), always
 rewritten whole — never edit by hand. `generated/monitors.lua` returns a table of `hl.monitor` specs,
 applied by `modules/monitors.lua` after the catch-all rule (missing/invalid file → catch-all only).
 `generated/hypridle.conf` holds the idle listeners, `source`d by `hypridle.conf` (the pre-split file
 is `hypridle.conf.bak`); its `# qs:dpms=… lock=… suspend=…` line is what Quickshell reads back.
+`generated/settings.lua` returns an `hl.config` table with only the options changed in the settings window;
+`modules/reglages.lua` applies it last, so it overrides `apparence.lua`/`animations.lua`/`input.lua`.
+Binds carry a `description`, shown by the window's Shortcuts page: give one to every new bind.
 
 ## Dynamic theming (the one non-obvious system)
 

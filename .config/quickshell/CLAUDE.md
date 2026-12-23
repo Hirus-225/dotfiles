@@ -140,10 +140,10 @@ can't kill them), `power` (old `powermenu.sh` actions; everything but lock needs
 the current one read from `~/.cache/wal/wal`; applying runs `~/.config/hypr/scripts/set_wallpaper.sh`
 = awww + `wal -n` + hyprlock copy + `refresh_colors.sh`). Hyprland binds `Super+Space`/`Super+H`/
 `Super+Escape`/`Super+W` call `qs ipc … toggle <tab> || <rofi/waypaper fallback>`.
-`PowerMenu.qml` (bar button) opens the power tab, the ControlCenter's « Paramètres » link the
-settings tab. The launcher is pinned to the monitor focused when it OPENS (`Launcher.monitor`,
+`PowerMenu.qml` (bar button) opens the power tab, the ControlCenter's cog the settings
+window (below). The launcher is pinned to the monitor focused when it OPENS (`Launcher.monitor`,
 reset if that monitor disappears), not to the live focus.
-Fifth tab `settings` (`Super+,`): `SettingsView.qml` (a `ListView` of rows that carry only structure;
+Fifth tab `settings` (no shortcut of its own any more): `SettingsView.qml` (a `ListView` of rows that carry only structure;
 each delegate reads its value live, so a change never rebuilds the list; built by a `Loader` only on
 its tab, so `Super+Space` never pays for it) over `Services` (default
 sink/source via `Pipewire.preferredDefault*`, `audioDevices()` a function so nothing refilters the
@@ -156,6 +156,20 @@ restarted). With 2+ screens, each also gets Position
 coordinates) and Recopie (`mirror`, read from `mirrorOf`). Monitor changes edit a draft; « Appliquer » writes it and `hyprctl reload`s with a 15 s
 safety net run by a **detached** shell (backup `.bak` + token in `$XDG_RUNTIME_DIR/qs-monitors.pending`),
 so the old file comes back even if the bar dies before « Conserver ».
+
+**Settings window (`settings/`, since 2026-12-23).** A real toplevel (`FloatingWindow`), not a popup:
+`settings/SettingsWindow.qml`, created **once** (not per screen) by a `LazyLoader` in `shell.qml`.
+State + IPC in `SettingsUi.qml` (`qs ipc -c minimal call settings toggle|close|open <page>`; `Super+,`,
+the ControlCenter cog, and `quickshell-settings.desktop`). Hyprland floats it by **title** (`workspaces.lua`).
+This subfolder is the one exception to the flat layout: its files need `import qs`, and
+`shell.qml` needs `import qs.settings`. One page (`*Page.qml`) exists at a time, so leaving a page
+releases its leases (Wi-Fi scan, mic). To add a page: a `SettingsPage` file, a `Component` and an entry in
+`SettingsWindow.pages` (`keys` = what the search finds). Building blocks: `SettingsGroup`, `SettingRow`,
+`SettingSwitch/Select/Slider/Button`, and `HyprSlider/HyprSwitch/HyprReset` bound to a Hyprland option.
+`HyprSettings.qml` (singleton) reads options with `hyprctl getoption` and writes only the overridden ones to
+`~/.config/hypr/generated/settings.lua` (whitelist `keys`), then reloads; « Rétablir » just drops the keys.
+The Shortcuts page lists `hyprctl binds` entries that have a `description`. The launcher's `settings` tab
+is kept as the quick keyboard version. The QML JS engine rejects `??=`.
 
 **Lock screen (`lock/`, separate config).** A one-shot process: `qs -n -c lock` locks on start
 (`WlSessionLock`, after a PAM start/abort preflight) and quits on unlock. hypridle's `lock_cmd`

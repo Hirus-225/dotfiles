@@ -88,6 +88,13 @@ Singleton {
         objects: [root.sink, root.micWatchers > 0 ? root.mic : null].filter(n => n !== null)
     }
 
+    // Flux de lecture des applications, pour la page Son de la fenêtre
+    // Paramètres. Une fonction, comme audioDevices : la page les suit
+    // elle-même (AppVolumes.qml), et seulement tant qu'elle est affichée.
+    function audioStreams(): var {
+        return root.pwNodes.filter(n => n.type === PwNodeType.AudioOutStream);
+    }
+
     function toggleMute(): void {
         if (!root.audio) return;
         root.audio.muted = !root.audio.muted;

@@ -13,6 +13,8 @@
 .config/Thunar
 .config/xfce4
 .local/bin/powermenu.sh
+# Entrée « Paramètres » du lanceur (fenêtre de réglages Quickshell).
+.local/share/applications/quickshell-settings.desktop
 # Masquent l'activation D-Bus de swaync : Quickshell sert les notifications.
 .local/share/dbus-1/services/org.erikreider.swaync.service
 .local/share/dbus-1/services/org.erikreider.swaync.cc.service

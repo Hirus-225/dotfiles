@@ -60,6 +60,16 @@ for _, rule in ipairs({
 	})
 end
 
+-- Fenêtre Paramètres de Quickshell. Reconnue à son titre : toutes les fenêtres
+-- de Quickshell partagent la même classe.
+hl.window_rule({
+	name = "quickshell-settings",
+	match = { class = "^org\\.quickshell$", title = "^Paramètres$" },
+	float = true,
+	center = true,
+	size = "1000 660",
+})
+
 -- Little Zen (fenêtre « rapide » de Zen Browser) : flottante et centrée.
 -- Elle a la même classe que les fenêtres Zen normales (« zen ») ; seul son
 -- titre la distingue. Ce titre est posé APRÈS l'ouverture, donc une
@@ -111,7 +121,7 @@ hl.window_rule({
 })
 
 -- Redimensionner les fenêtres (répétition à l'appui maintenu, delta en pixels)
-local resize = { repeating = true }
+local resize = { repeating = true, description = "Redimensionner la fenêtre" }
 hl.bind("SUPER + ALT + right", hl.dsp.window.resize({ x = 30, y = 0, relative = true }), resize)
 hl.bind("SUPER + ALT + left", hl.dsp.window.resize({ x = -30, y = 0, relative = true }), resize)
 hl.bind("SUPER + ALT + up", hl.dsp.window.resize({ x = 0, y = -30, relative = true }), resize)
