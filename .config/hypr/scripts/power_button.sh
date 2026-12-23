@@ -8,8 +8,15 @@
 # l'écran de connexion ou en console, le bouton éteint de nouveau la machine.
 
 runtime="${XDG_RUNTIME_DIR:-/run/user/$UID}"
-# Première ligne du fichier : le PID de cette instance de Hyprland.
-pid=$(head -n1 "$runtime/hypr/$HYPRLAND_INSTANCE_SIGNATURE/hyprland.lock" 2>/dev/null)
+# Première ligne du fichier : le PID de cette instance de Hyprland. Au démarrage,
+# autostart.lua lance ce script AVANT que Hyprland n'écrive ce fichier : on
+# l'attend (10 s au plus), sinon le verrou n'est jamais posé et le bouton éteint.
+lockfile="$runtime/hypr/$HYPRLAND_INSTANCE_SIGNATURE/hyprland.lock"
+for ((i = 0; i < 100; i++)); do
+    pid=$(head -n1 "$lockfile" 2>/dev/null)
+    [[ $pid =~ ^[0-9]+$ ]] && break
+    sleep 0.1
+done
 [[ $pid =~ ^[0-9]+$ ]] || { echo "power_button.sh : Hyprland introuvable" >&2; exit 1; }
 
 # flock : jamais deux verrous, même si le script est relancé à la main.
