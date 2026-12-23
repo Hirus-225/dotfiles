@@ -99,8 +99,8 @@ a signal handler (`usingBattery`, not `onBattery`; `accentFg`, not `onAccent`).
 **Bar layout** is anchor-based inside a single **transparent** `PanelWindow` (`Theme.barHeight` =
 35px, anchored top/left/right, layer namespace `quickshell-bar`). Every group of modules sits in its
 own pill — `Pill.qml` (rounded `Theme.pillColor` background + a Row; invisible children are skipped)
-or the built-in pill of `Tray`/`Connectivity`, all `Theme.pillHeight` tall. Left: `Workspaces` pill,
-`ActiveWindow` pill (elided before the clock). Center: `Island` (the clock pill, which morphs into
+or the built-in pill of `Tray`/`Connectivity`, all `Theme.pillHeight` tall. Left: `Workspaces` pill.
+Center: `Island` (the clock pill, which morphs into
 the OSD). Right-to-left: `[Battery +
 PowerMenu]` ← `Connectivity` ← `Tray`, each anchored to the next with `root.gap`. Hyprland blurs
 the bar layer (`~/.config/hypr/modules/apparence.lua`, `ignore_alpha` so only pills are blurred).
@@ -209,8 +209,8 @@ The lock turns the screen off after 30 s idle and back on at the first key/mouse
 - Control center: `MediaCard.qml` on top when a player exists (counts as a `Media.viewers`, seekable
   progress), second toggle row (caffeine, night light, power profile cycle), stats row, battery
   line next to « Paramètres ». Inline components (`Stat`) must sit at the file root.
-- Bar: `ActiveWindow` shows the app icon (`AppIcons.qml` singleton: `forApp(appId)` via
-  `DesktopEntries.heuristicLookup`, shared with the launcher and workspaces); system pill shows mic /
+- App icons: `AppIcons.qml` singleton (`forApp(appId)` via `DesktopEntries.heuristicLookup`),
+  shared by the launcher and workspaces. Bar: the system pill shows mic /
   screen-share (alert color), caffeine and keymap markers; hovering a workspace dot opens a
   `PopupWindow` with that workspace's window icons after 350 ms.
 - Launcher `apps` tab: a math query shows `= result` (`Launcher.calc`, hand-written parser, never

@@ -41,7 +41,7 @@ PanelWindow {
     // Écart entre deux pastilles, et entre une pastille et le bord de l'écran.
     readonly property int gap: 8
 
-    // --- Gauche : espaces de travail, fenêtre active -------------------------
+    // --- Gauche : espaces de travail -----------------------------------------
     Pill {
         id: workspacesPill
 
@@ -53,24 +53,6 @@ PanelWindow {
         Workspaces {
             screen: root.screen
             anchors.verticalCenter: parent.verticalCenter
-        }
-    }
-
-    // La pastille épouse le titre, mais s'arrête avant celle de l'horloge :
-    // au-delà, le titre est élidé. Sa largeur ne dépend que du titre et de la
-    // position de l'horloge, jamais de sa propre position — pas de boucle.
-    Pill {
-        id: windowPill
-
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.left: workspacesPill.right
-        anchors.leftMargin: root.gap
-
-        readonly property real maxText: clockPill.x - x - 2 * root.gap - 2 * padding
-
-        ActiveWindow {
-            anchors.verticalCenter: parent.verticalCenter
-            width: Math.max(0, Math.min(implicitWidth, windowPill.maxText))
         }
     }
 
