@@ -143,11 +143,10 @@ the current one read from `~/.cache/wal/wal`; applying runs `~/.config/hypr/scri
 `PowerMenu.qml` (bar button) opens the power tab, the ControlCenter's cog the settings
 window (below). The launcher is pinned to the monitor focused when it OPENS (`Launcher.monitor`,
 reset if that monitor disappears), not to the live focus.
-Fifth tab `settings` (no shortcut of its own any more): `SettingsView.qml` (a `ListView` of rows that carry only structure;
-each delegate reads its value live, so a change never rebuilds the list; built by a `Loader` only on
-its tab, so `Super+Space` never pays for it) over `Services` (default
+
+**Settings data.** The settings window (next paragraph) sits over `Services` (default
 sink/source via `Pipewire.preferredDefault*`, `audioDevices()` a function so nothing refilters the
-node list while the tab is closed, mic tracked only between `micAcquire`/`micRelease`, `PowerProfiles` — WirePlumber and
+node list while the page is closed, mic tracked only between `micAcquire`/`micRelease`, `PowerProfiles` — WirePlumber and
 power-profiles-daemon persist those themselves) and `Settings.qml` (singleton: monitors and idle
 delays, persisted by rewriting `~/.config/hypr/generated/monitors.lua` (loaded by
 `modules/monitors.lua`) and `generated/hypridle.conf` (`source`d by `hypridle.conf`, then hypridle is
@@ -168,8 +167,7 @@ releases its leases (Wi-Fi scan, mic). To add a page: a `SettingsPage` file, a `
 `SettingSwitch/Select/Slider/Button`, and `HyprSlider/HyprSwitch/HyprReset` bound to a Hyprland option.
 `HyprSettings.qml` (singleton) reads options with `hyprctl getoption` and writes only the overridden ones to
 `~/.config/hypr/generated/settings.lua` (whitelist `keys`), then reloads; « Rétablir » just drops the keys.
-The Shortcuts page lists `hyprctl binds` entries that have a `description`. The launcher's `settings` tab
-is kept as the quick keyboard version. The QML JS engine rejects `??=`.
+The Shortcuts page lists `hyprctl binds` entries that have a `description`. The QML JS engine rejects `??=`.
 
 **Lock screen (`lock/`, separate config).** A one-shot process: `qs -n -c lock` locks on start
 (`WlSessionLock`, after a PAM start/abort preflight) and quits on unlock. hypridle's `lock_cmd`

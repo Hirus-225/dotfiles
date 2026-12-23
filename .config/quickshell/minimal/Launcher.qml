@@ -12,20 +12,19 @@ import "Emoji.js" as EmojiData
 // naître et mourir à chaque ouverture sans rien perdre (historique d'usage,
 // onglet demandé).
 //
-// Cinq onglets, dont quatre remplacent Rofi et waypaper :
+// Quatre onglets, qui remplacent Rofi et waypaper :
 //   apps       — applications installées (fichiers .desktop) ;
 //   clipboard  — historique cliphist ;
 //   power      — verrouiller, déconnexion, veille, redémarrer, éteindre ;
-//   wallpapers — fonds d'écran de ~/Images/Wallpapers, en grille ;
-//   settings   — audio, écrans, énergie (SettingsView.qml, Settings.qml).
+//   wallpapers — fonds d'écran de ~/Images/Wallpapers, en grille.
 //
 // Ouvert par IPC depuis les raccourcis Hyprland (raccourcis-clavier.lua) :
-//   qs ipc -c minimal call launcher toggle|open apps|clipboard|power|wallpapers|settings
+//   qs ipc -c minimal call launcher toggle|open apps|clipboard|power|wallpapers
 // et par le bouton d'extinction de la barre (PowerMenu.qml).
 Singleton {
     id: root
 
-    readonly property var tabs: ["apps", "clipboard", "power", "wallpapers", "settings"]
+    readonly property var tabs: ["apps", "clipboard", "power", "wallpapers"]
 
     property bool open: false
     property string tab: "apps"

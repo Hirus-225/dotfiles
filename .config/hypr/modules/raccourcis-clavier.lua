@@ -12,8 +12,8 @@ local mainMod = "SUPER" -- Touche "Windows"/"Cmd" comme modificateur principal
 
 hl.bind(mainMod .. " + N", hl.dsp.exec_cmd(prog.fileManager), { description = "Fichiers dans le terminal (Yazi)" })
 hl.bind(mainMod .. " + SHIFT + N", hl.dsp.exec_cmd(prog.fileManagerGui), { description = "Fichiers (Thunar)" })
--- Lanceur Quickshell (~/.config/quickshell/minimal/Launcher.qml), cinq
--- onglets : applications, presse-papiers, alimentation, fonds d'écran, paramètres.
+-- Lanceur Quickshell (~/.config/quickshell/minimal/Launcher.qml), quatre
+-- onglets : applications, presse-papiers, alimentation, fonds d'écran.
 -- Chacun a un repli (Rofi, waypaper) si la barre ne tourne pas : `qs ipc`
 -- échoue alors avec un code non nul.
 local launcher = "qs ipc -c minimal call launcher toggle "
@@ -61,8 +61,7 @@ hl.bind(
 	{ description = "Menu d'alimentation" }
 )
 
--- Fenêtre Paramètres de Quickshell (settings/SettingsWindow.qml), sans repli. L'onglet
--- « Paramètres » du lanceur reste là pour les réglages rapides au clavier.
+-- Fenêtre Paramètres de Quickshell (settings/SettingsWindow.qml), sans repli.
 hl.bind(mainMod .. " + comma", hl.dsp.exec_cmd("qs ipc -c minimal call settings toggle"), { description = "Paramètres" })
 
 -- Bulles de la barre Quickshell (~/.config/quickshell/minimal/Panels.qml) :

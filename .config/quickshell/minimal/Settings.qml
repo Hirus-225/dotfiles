@@ -4,8 +4,8 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 
-// Réglages persistants des écrans et des délais d'inactivité, pour l'onglet
-// « Paramètres » du lanceur (SettingsView.qml). L'audio et le profil d'énergie
+// Réglages persistants des écrans et des délais d'inactivité, pour la fenêtre
+// Paramètres (settings/DisplaysPage.qml, PowerPage.qml). L'audio et le profil d'énergie
 // passent par Services : leurs démons (WirePlumber, power-profiles-daemon)
 // enregistrent eux-mêmes le dernier choix.
 //
@@ -32,7 +32,7 @@ Singleton {
     // position : "auto", "auto-right"… tel qu'écrit dans le fichier généré
     // (Hyprland ne rend que des coordonnées) ; mirror : nom de la sortie
     // recopiée, "" sinon.
-    // relu de `hyprctl monitors -j` à chaque affichage de l'onglet et après
+    // relu de `hyprctl monitors -j` à chaque affichage de la page et après
     // chaque application.
     property var monitors: []
 

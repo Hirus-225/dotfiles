@@ -10,8 +10,7 @@ import QtQuick
 // l'ouverture :
 //   ↑ ↓ / Pg↑ Pg↓  sélection          Entrée     ouvrir / copier / exécuter
 //   ← →            (fonds d'écran, alimentation) tuile voisine
-//   ← →            (paramètres) régler la ligne sélectionnée
-//   Tab / Maj+Tab  onglet suivant     Ctrl+1..5  onglet direct
+//   Tab / Maj+Tab  onglet suivant     Ctrl+1..4  onglet direct
 //   Maj+Suppr      effacer l'entrée du presse-papiers sélectionnée
 //   Échap          fermer
 Popup {
@@ -31,19 +30,13 @@ Popup {
     bubbleHeight: content.implicitHeight + 2 * root.pad
 
     // L'onglet des fonds d'écran est une GRILLE de miniatures, l'alimentation
-    // une rangée de tuiles (PowerTiles), les paramètres leur propre liste
-    // (SettingsView), les deux autres une liste.
+    // une rangée de tuiles (PowerTiles), les deux autres une liste.
     // Tout ce qui déplace ou lit la sélection passe par `view`, qui désigne
     // celle qui est affichée.
     readonly property bool gridMode: Launcher.tab === "wallpapers"
-    readonly property bool settingsMode: Launcher.tab === "settings"
     readonly property bool powerMode: Launcher.tab === "power"
-    readonly property bool listMode: !root.gridMode && !root.settingsMode && !root.powerMode
-    readonly property var view: root.gridMode ? grid : root.powerMode ? power : root.settingsMode ? root.settings : list
-
-    // La vue des paramètres n'existe que sur son onglet (Loader plus bas) :
-    // l'ouverture la plus fréquente, Super+Espace, ne la construit pas.
-    readonly property var settings: settingsLoader.item
+    readonly property bool listMode: !root.gridMode && !root.powerMode
+    readonly property var view: root.gridMode ? grid : root.powerMode ? power : list
     readonly property int columns: 3
 
     // --- État local ---------------------------------------------------------------
@@ -61,7 +54,6 @@ Popup {
         grid.currentIndex = 0;
         power.currentIndex = 0;
         if (Launcher.tab === "clipboard") Launcher.refreshClipboard();
-        if (Launcher.tab === "settings") Settings.refreshMonitors();
         if (Launcher.tab === "wallpapers") Launcher.refreshWallpapers();
     }
 
@@ -215,8 +207,6 @@ Popup {
                 }));
         }
 
-        if (Launcher.tab === "settings") return [];   // SettingsView a ses propres lignes
-
         return Launcher.powerActions
             .filter(a => !q || root.norm(a.label).includes(q))
             .map(a => ({
@@ -301,8 +291,7 @@ Popup {
                     { id: "apps",      label: "Applications",   glyph: "\u{F003B}" },   // md-apps
                     { id: "clipboard", label: "Presse-papiers", glyph: "\u{F0147}" },   // md-clipboard
                     { id: "power",     label: "Alimentation",   glyph: "\u{F0425}" },   // md-power
-                    { id: "wallpapers", label: "Fonds d'écran", glyph: "\u{F0E09}" },   // md-wallpaper
-                    { id: "settings",  label: "Paramètres",     glyph: "\u{F0493}" }    // md-cog
+                    { id: "wallpapers", label: "Fonds d'écran", glyph: "\u{F0E09}" }    // md-wallpaper
                 ]
 
                 Rectangle {
@@ -311,7 +300,7 @@ Popup {
                     required property var modelData
                     readonly property bool current: Launcher.tab === modelData.id
 
-                    width: (tabRow.width - 4 * tabRow.spacing) / 5
+                    width: (tabRow.width - (Launcher.tabs.length - 1) * tabRow.spacing) / Launcher.tabs.length
                     height: 32
                     radius: height / 2
 
@@ -406,18 +395,14 @@ Popup {
                     else if (event.key === Qt.Key_Up)          root.move(-step);
                     else if ((root.gridMode || root.powerMode) && event.key === Qt.Key_Right) root.move(1);
                     else if ((root.gridMode || root.powerMode) && event.key === Qt.Key_Left)  root.move(-1);
-                    else if (root.settingsMode && event.key === Qt.Key_Right) root.settings?.adjust(1);
-                    else if (root.settingsMode && event.key === Qt.Key_Left)  root.settings?.adjust(-1);
                     else if (event.key === Qt.Key_PageDown)    root.move(root.maxRows * step);
                     else if (event.key === Qt.Key_PageUp)      root.move(-root.maxRows * step);
-                    else if (root.settingsMode && (event.key === Qt.Key_Return
-                          || event.key === Qt.Key_Enter))      root.settings?.activate();
                     else if (event.key === Qt.Key_Return
                           || event.key === Qt.Key_Enter)       root.activate(root.view.currentIndex);
                     else if (event.key === Qt.Key_Tab)         root.cycleTab(1);
                     else if (event.key === Qt.Key_Backtab)     root.cycleTab(-1);
                     else if (event.key === Qt.Key_Escape)      root.close();
-                    else if (ctrl && event.key >= Qt.Key_1 && event.key <= Qt.Key_5)
+                    else if (ctrl && event.key >= Qt.Key_1 && event.key <= Qt.Key_4)
                         Launcher.tab = Launcher.tabs[event.key - Qt.Key_1];
                     else if (shift && event.key === Qt.Key_Delete
                              && Launcher.tab === "clipboard")  root.deleteSelected();
@@ -432,7 +417,6 @@ Popup {
                     text: Launcher.tab === "apps"      ? "Application, calcul, « capture », ou :emoji…"
                         : Launcher.tab === "clipboard" ? "Rechercher dans l'historique…"
                         : Launcher.tab === "wallpapers" ? "Rechercher un fond d'écran…"
-                        : Launcher.tab === "settings"   ? "Rechercher un réglage…"
                                                        : "Filtrer…"
                     color: Theme.fgDim
                     font.pixelSize: Theme.fontSize + 1
@@ -696,20 +680,6 @@ Popup {
             }
         }
 
-        // Paramètres ------------------------------------------------------------------
-        Loader {
-            id: settingsLoader
-
-            width: parent.width
-            active: root.settingsMode
-            visible: active
-
-            sourceComponent: SettingsView {
-                rowHeight: root.rowHeight
-                query: root.query
-            }
-        }
-
         // Aide -----------------------------------------------------------------------
         StyledText {
             width: parent.width
@@ -717,7 +687,6 @@ Popup {
             elide: Text.ElideRight
 
             text: root.confirming !== "" ? "Entrée ou clic encore une fois pour confirmer · ←→ annuler"
-                : root.settingsMode ? "↑↓ naviguer · ←→ régler · Entrée valider · Tab onglet · Échap fermer"
                 : (root.gridMode ? "←↑↓→" : root.powerMode ? "←→" : "↑↓") + " naviguer · Entrée "
                 + (Launcher.tab === "apps"       ? "ouvrir"
                  : Launcher.tab === "clipboard"  ? "copier"
