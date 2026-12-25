@@ -39,7 +39,7 @@ FloatingWindow {
     // `keys` : ce que la recherche trouve dans la page.
     readonly property var pages: [
         { id: "network", label: "Réseau", glyph: "\u{F05A9}", view: networkPage,
-          keys: ["Wi-Fi", "Réseaux disponibles", "Mot de passe Wi-Fi", "Adresse IP", "VPN et Ethernet"] },
+          keys: ["Wi-Fi", "Réseaux disponibles", "Mot de passe Wi-Fi", "Adresse IP", "Correctif DNS pour Google", "VPN et Ethernet"] },
         { id: "bluetooth", label: "Bluetooth", glyph: "\u{F00AF}", view: bluetoothPage,
           keys: ["Appareils connus", "Associer un appareil"] },
         { id: "displays", label: "Écrans", glyph: "\u{F0379}", view: displaysPage,

@@ -91,7 +91,9 @@ them instead of writing `Qt.rgba(Theme.fg.r, …)` in a component.
 
 **Services.qml is the only file that talks to system services** (PipeWire, NetworkManager, BlueZ,
 UPower, SystemTray, sysfs backlight). Exception: notifications, where Quickshell *is* the service
-(`Notifs.qml`, below). Modules read its nullable/guarded properties and call
+(`Notifs.qml`, below). `DnsFix.qml` (singleton, Réseau page) wraps the external script
+`~/Projets/scripts/reparer_dns_wifi.py` and parses its French output: changing the script's messages
+means updating it. It is a singleton so that leaving the page can't kill a reconnection halfway. Modules read its nullable/guarded properties and call
 its functions; they don't import `Quickshell.Services.*` themselves. Low-battery notification lives
 here (once for all screens). QML gotcha hit TWICE here: never name a property `onXxx` — it parses as
 a signal handler (`usingBattery`, not `onBattery`; `accentFg`, not `onAccent`).
