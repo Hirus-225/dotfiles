@@ -131,6 +131,21 @@ player (`Media.viewers`). In clock mode a small round cover precedes the clock; 
 the clock, which must stay clickable for the calendar) expands the player; leaving the island
 collapses it after 400 ms.
 
+**File shelf (« tiroir », since 2026-12-26).** Drag a photo, video or document to the bar, drop it, drag it
+out later. `Shelf.qml` (singleton: items, open state, persistence in `Quickshell.statePath("shelf.json")`,
+IPC target `shelf`: `toggle`, `paste`), `ShelfWindow.qml` (the island stretched: its own overlay window, born
+on the pill's exact geometry), `ShelfTile.qml` (drag out / click = copy), `ShelfThumb.qml`, mini-thumbnails
+in `Island.qml`, and `scripts/shelf.py` for everything on disk or network. Traps, all measured:
+- Wayland tells a surface about a drag only once it is OVER it, so the whole bar is the trigger
+  (`DropArea` in `Bar.qml`); the shelf cannot open when a drag merely starts elsewhere.
+- Not a `Popup`: a fullscreen surface would swallow the drop meant for the app below. Hence the `mask`,
+  which also leaves the bar strip to the bar during a drag: otherwise the window steals the drag as it
+  maps, and a drop without further motion is lost.
+- Browsers attach the image bytes (`application/octet-stream;name=` in Chromium, `image/png` in Zen), used before
+  any download so that logged-in sites work. Never ask Zen for `image/jpeg`: it comes out grayscale.
+- Local files are referenced, never copied or deleted; web images and files under `/tmp` are copied to
+  `Quickshell.dataPath("shelf")`, and go to the trash when removed (`owned`).
+
 **Launcher.** `Launcher.qml` (singleton: state, IPC target `launcher` with `toggle/open/hide(tab)`,
 data and actions) + `LauncherPopup.qml` (a `Popup` with `Exclusive` keyboard focus, opened by a
 `LazyLoader` in `Bar.qml` on the Hyprland-focused screen only). Tabs: `apps` (`DesktopEntries`,

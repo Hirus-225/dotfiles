@@ -93,3 +93,12 @@ hl.layer_rule({
 	match = { namespace = "^quickshell-corners$" },
 	no_anim = true,
 })
+
+-- Tiroir à fichiers de Quickshell (ShelfWindow.qml) : il naît exactement sur la
+-- pastille de l'îlot et s'anime lui-même. Une animation de Hyprland par-dessus
+-- ferait clignoter la pastille au départ et à l'arrivée.
+hl.layer_rule({
+	name = "noanim-quickshell-shelf",
+	match = { namespace = "^quickshell-shelf$" },
+	no_anim = true,
+})

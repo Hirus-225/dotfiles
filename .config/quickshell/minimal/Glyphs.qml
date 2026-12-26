@@ -24,6 +24,19 @@ Singleton {
     readonly property string memory:       "\u{F035B}"   // md-memory
     readonly property string temperature:  "\u{F050F}"   // md-thermometer
 
+    readonly property string shelf:        "\u{F0687}"   // md-inbox
+
+    // Genre d'un fichier du tiroir (Shelf.qml).
+    function file(kind: string): string {
+        switch (kind) {
+        case "image":  return "\u{F02E9}";   // md-image
+        case "video":  return "\u{F022B}";   // md-file_video
+        case "pdf":    return "\u{F0226}";   // md-file_pdf_box
+        case "folder": return "\u{F024B}";   // md-folder
+        default:       return "\u{F0219}";   // md-file_document
+        }
+    }
+
     // Profil d'énergie, dans l'ordre de PowerProfile : PowerSaver = 0,
     // Balanced = 1, Performance = 2.
     readonly property var powerProfiles: ["\u{F032A}", "\u{F05D1}", "\u{F04C5}"]  // md-leaf, md-scale_balance, md-speedometer

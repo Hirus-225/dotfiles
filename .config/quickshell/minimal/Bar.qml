@@ -66,6 +66,40 @@ PanelWindow {
         anchors.centerIn: parent
 
         onClicked: calendar.active = true
+        onShelfClicked: Shelf.openOn(root.screen.name)
+    }
+
+    // --- Tiroir à fichiers ----------------------------------------------------
+    // TOUTE la barre déclenche le tiroir : on lance le fichier vers le haut de
+    // l'écran sans viser l'îlot. Une DropArea ne prend aucun clic.
+    DropArea {
+        anchors.fill: parent
+
+        onEntered: drag => {
+            if (!Shelf.accepts(drag)) { drag.accepted = false; return; }
+            drag.accept(Qt.CopyAction);
+            Shelf.dragOverBar = true;
+            Shelf.openOn(root.screen.name);
+        }
+        onExited: Shelf.dragOverBar = false
+        onDropped: drop => { Shelf.take(drop); Shelf.dragOverBar = false; }
+    }
+
+    // La fenêtre survit à la fermeture le temps de se replier : c'est elle qui
+    // rend la main (dismissed).
+    readonly property bool shelfOpen: Shelf.openScreen === root.screen?.name
+    onShelfOpenChanged: if (root.shelfOpen) shelf.active = true
+
+    LazyLoader {
+        id: shelf
+
+        active: false
+
+        ShelfWindow {
+            screen: root.screen
+            pillWidth: clockPill.width
+            onDismissed: shelf.active = false
+        }
     }
 
     // --- Droite : chaîne droite-à-gauche ------------------------------------
@@ -281,6 +315,14 @@ PanelWindow {
         function onControlCenterRequested() { root.togglePanel(controlCenter); }
         function onCalendarRequested() { root.togglePanel(calendar); }
         function onNotificationsRequested() { root.togglePanel(notificationCenter); }
+    }
+
+    Connections {
+        target: Shelf
+        function onToggleRequested() {
+            if (Shelf.openScreen !== "") Shelf.close();
+            else if (root.isFocusedScreen || !Hyprland.focusedMonitor) Shelf.openOn(root.screen.name);
+        }
     }
 
     LazyLoader {

@@ -67,6 +67,7 @@ ffmpegthumbnailer
 gvfs
 zathura
 zathura-pdf-mupdf
+poppler
 rclone
 
 # Thème et polices

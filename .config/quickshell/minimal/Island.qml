@@ -1,3 +1,4 @@
+import Quickshell
 import Quickshell.Widgets
 import QtQuick
 
@@ -20,6 +21,9 @@ Rectangle {
     // Clic sur l'horloge. L'îlot ne connaît pas le calendrier : c'est Bar.qml
     // qui décide de ce que le clic ouvre.
     signal clicked()
+
+    // Clic sur les mini-vignettes du tiroir (Shelf.qml). Même découpage.
+    signal shelfClicked()
 
     // --- Le mode ----------------------------------------------------------------
     // `expanded` est l'INTENTION de voir le lecteur (survol de la pochette) ;
@@ -191,6 +195,52 @@ Rectangle {
         Clock {
             anchors.verticalCenter: parent.verticalCenter
             onClicked: root.clicked()
+        }
+
+        // Ce que contient le tiroir : les deux derniers fichiers et le compte.
+        // Vide, rien : la Row ignore un enfant invisible.
+        Item {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: Shelf.items.length > 0
+            width: shelfRow.implicitWidth
+            height: 18
+
+            Row {
+                id: shelfRow
+                spacing: 6
+
+                Row {
+                    spacing: -5
+
+                    Repeater {
+                        model: ScriptModel {
+                            values: Shelf.items.slice(0, 2)
+                            objectProp: "id"
+                        }
+
+                        ShelfThumb {
+                            required property var modelData
+                            item: modelData
+                            width: 18
+                            height: 18
+                            radius: 5
+                        }
+                    }
+                }
+
+                StyledText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Shelf.items.length
+                    color: Theme.fgVariant
+                }
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                anchors.margins: -4
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.shelfClicked()
+            }
         }
     }
 
