@@ -50,12 +50,13 @@ pavucontrol
 
 # Réseau et Bluetooth
 networkmanager
+nm-connection-editor
 blueman
 bluez
 bluez-utils
 bluez-obex
 
-# Applis appelées par les raccourcis
+# Applis appelées par les raccourcis, vignettes de Thunar et du tiroir à fichiers
 kitty
 rofi
 yazi
@@ -68,7 +69,6 @@ gvfs
 zathura
 zathura-pdf-mupdf
 poppler
-rclone
 
 # Thème et polices
 nwg-look

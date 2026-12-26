@@ -5,7 +5,10 @@
 #   ~/Projets/dotfiles/install.sh --dry-run    # montre ce qui serait fait
 #   ~/Projets/dotfiles/install.sh              # le fait
 #
-# Relançable sans risque : chaque étape saute ce qui est déjà en place.
+# Relançable sans risque : chaque étape saute ce qui est déjà en place. C'est
+# aussi la commande à lancer après un « git pull » sur une machine installée :
+# elle ajoute les nouveaux paquets et redémarre la barre si besoin.
+#
 # Rien n'est jamais écrasé : un fichier ou dossier existant est renommé en
 # <nom>.bak-<date> avant d'être remplacé par un lien vers ce dépôt.
 
@@ -13,7 +16,7 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 STAMP="$(date +%Y-%m-%d_%H%M%S)"
-ALL_STEPS=(packages links defaults services theme)
+ALL_STEPS=(packages links defaults services theme bar)
 # À demander explicitement (--only greeter) : touche à la connexion au système.
 EXTRA_STEPS=(greeter)
 
@@ -195,7 +198,7 @@ step_defaults() {
     local gen="$HOME/.config/hypr/generated"
 
     # hypridle.conf « source » ce fichier : sans lui, hypridle n'a aucun délai.
-    # Même format que celui écrit par le volet Paramètres de Quickshell.
+    # Même format que celui écrit par la fenêtre Paramètres (minimal/Settings.qml).
     if [ -f "$gen/hypridle.conf" ]; then
         ok "Délais de veille déjà réglés."
     else
@@ -227,14 +230,15 @@ EOF
             ok "Délais de veille par défaut écrits."
         fi
     fi
-    # Les écrans n'ont pas besoin de défaut : sans generated/monitors.lua,
-    # modules/monitors.lua applique « preferred, auto ».
+    # Écrans et options Hyprland n'ont pas besoin de défaut : sans
+    # generated/monitors.lua ni generated/settings.lua, les modules gardent leurs
+    # propres valeurs (« preferred, auto » pour les écrans).
 
     local d
-    for d in "$HOME/Images/Wallpapers" "$HOME/google-drive" "$HOME/.cache/wal" "$HOME/.cache/matugen"; do
+    for d in "$HOME/Images/Wallpapers" "$HOME/.cache/wal" "$HOME/.cache/matugen"; do
         [ -d "$d" ] || run mkdir -p "$d"
     done
-    ok "Dossiers de fonds d'écran, cache et montage Google Drive présents."
+    ok "Dossiers des fonds d'écran et des palettes présents."
 }
 
 # --- Étape 4 : services -----------------------------------------------------
@@ -305,6 +309,47 @@ step_theme() {
     run "$HOME/.config/hypr/scripts/lock_wallpaper.sh" "$wp" || warn "lock_wallpaper.sh a échoué."
 }
 
+# --- Étape 6 : barre déjà lancée --------------------------------------------
+# Quickshell recharge à chaud un fichier modifié, mais ne voit pas un fichier
+# AJOUTÉ (« X is not a type ») et garde alors l'ancienne barre. Après un git
+# pull, il faut donc la redémarrer. Seulement si un fichier est plus récent
+# qu'elle : redémarrer vide l'historique des notifications.
+bar_pid() {
+    qs list --all 2>/dev/null | awk '
+        /Process ID:/ { pid = $NF }
+        /Config path:.*quickshell\/minimal\/shell\.qml/ { if (!found++) print pid }' || true
+}
+
+step_bar() {
+    step "Barre Quickshell"
+    local pid started newer
+    has qs || { warn "qs manquant : lance d'abord l'étape packages."; return; }
+    pid="$(bar_pid)"
+    if [ -z "$pid" ] || [ -z "${WAYLAND_DISPLAY:-}" ]; then
+        ok "Pas de barre dans cette session : Hyprland la lancera à l'ouverture."
+        return
+    fi
+    started="$(LC_ALL=C ps -o lstart= -p "$pid")"
+    newer="$(find "$REPO/.config/quickshell/minimal" -type f \( -name '*.qml' -o -name '*.js' \) \
+        -newermt "$started" -print -quit)"
+    if [ -z "$newer" ]; then
+        ok "Barre à jour."
+        return
+    fi
+    ok "Des fichiers ont changé depuis son lancement : redémarrage."
+    run qs kill -c minimal || true
+    if [ "$DRY" = 1 ]; then
+        run qs -c minimal -d
+        return
+    fi
+    sleep 2
+    # Quickshell se relance parfois tout seul en s'arrêtant : pas de seconde barre.
+    [ -n "$(bar_pid)" ] || qs -c minimal -d >/dev/null 2>&1 || true
+    sleep 1
+    if [ -n "$(bar_pid)" ]; then ok "Barre redémarrée."
+    else warn "la barre n'a pas redémarré, lance : qs -c minimal -d"; fi
+}
+
 # --- Étape à part : écran de connexion (greetd + Quickshell) ---------------
 # Copie greeter/ dans /etc/greetd. N'active RIEN : le gestionnaire de connexion
 # en place (GDM…) reste aux commandes jusqu'à la bascule à la main.
@@ -348,17 +393,26 @@ step_greeter() {
 
 for s in "${STEPS[@]}"; do
     case "$s" in
-        packages|links|defaults|services|theme|greeter) "step_$s" ;;
+        packages|links|defaults|services|theme|bar|greeter) "step_$s" ;;
         *) die "étape inconnue : $s (attendu : ${ALL_STEPS[*]} ${EXTRA_STEPS[*]})" ;;
     esac
 done
 
 step "Terminé"
-cat <<EOF
-  Reste à faire à la main, une seule fois :
-  - Ouvrir une session « Hyprland » depuis l'écran de connexion
-    (ou, si elle tournait déjà : qs kill -c minimal; qs -c minimal -d).
-  - rclone config            : recréer le distant « gdrive » (montage au démarrage).
-  - Se connecter à 1Password, aux navigateurs, etc.
-  - Mettre ses fonds d'écran dans ~/Images/Wallpapers, puis Super+W.
-EOF
+
+# Seulement ce qui reste vraiment à faire sur cette machine.
+todo=()
+[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] \
+    || todo+=("Ouvrir une session « Hyprland » depuis l'écran de connexion.")
+[ -n "$(find "$HOME/Images/Wallpapers" -maxdepth 1 -type f ! -name degrade.png -print -quit 2>/dev/null)" ] \
+    || todo+=("Mettre ses fonds d'écran dans ~/Images/Wallpapers, puis Super+W.")
+[ -f "$HOME/Projets/scripts/reparer_dns_wifi.py" ] \
+    || todo+=("Cloner son dépôt « scripts » dans ~/Projets/scripts : le correctif DNS de la page Réseau en dépend.")
+
+if [ ${#todo[@]} -eq 0 ]; then
+    ok "Rien d'autre à faire."
+else
+    echo "  Reste à faire à la main :"
+    printf '  - %s\n' "${todo[@]}"
+    echo "  Et, sur une machine neuve, se connecter à 1Password, aux navigateurs, etc."
+fi

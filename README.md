@@ -24,13 +24,25 @@ root et appelle `sudo` lui-même.
 |---|---|
 | `packages` | Installe les paquets absents de `packages/*.txt` ; installe `yay` s'il manque. |
 | `links` | Remplace chaque chemin de `links.txt` par un lien vers ce dépôt. |
-| `defaults` | Écrit les délais de veille par défaut, crée `~/Images/Wallpapers` et `~/google-drive`. |
+| `defaults` | Écrit les délais de veille par défaut, crée `~/Images/Wallpapers`. |
 | `services` | Active NetworkManager, Bluetooth, power-profiles-daemon, PipeWire. |
 | `theme` | Si aucune palette n'existe : premier passage de pywal + matugen sur un fond. |
+| `bar` | Redémarre la barre si ses fichiers ont changé depuis son lancement. |
 
 **Rien n'est écrasé.** Un dossier existant est renommé en `<nom>.bak-<date>` avant d'être
 remplacé par le lien. Les fichiers que le dépôt ignore exprès (voir plus bas) sont repris de
 l'ancien dossier, pour qu'ils continuent de servir.
+
+## Mettre à jour une machine déjà installée
+
+```sh
+cd ~/Projets/dotfiles
+git pull
+./install.sh
+```
+
+Le script ajoute les nouveaux paquets et redémarre la barre : Quickshell ne voit pas à chaud un
+fichier ajouté. Ce redémarrage vide l'historique des notifications.
 
 ## Écran de connexion (greetd + Quickshell)
 
@@ -84,8 +96,8 @@ Les docs détaillées de chaque config sont dans `.config/hypr/CLAUDE.md` et
 
 Voir `.gitignore`. Notamment :
 
-- `.config/hypr/generated/` : écrans et délais de veille réglés depuis le volet Paramètres de la
-  barre. Propres à chaque machine ; sans eux, Hyprland prend la résolution préférée de chaque
+- `.config/hypr/generated/` : écrans, délais de veille et options Hyprland réglés depuis la fenêtre
+  Paramètres de la barre. Propres à chaque machine ; sans eux, Hyprland prend la résolution préférée de chaque
   écran et `install.sh` écrit des délais par défaut.
 - les signets GTK, les préférences de Thunar (`xfce4/xfconf`), les `*.bak` et archives.
 - les **fonds d'écran** : le dépôt est public et leurs licences sont inconnues. Les mettre dans
@@ -99,7 +111,8 @@ ne sont plus liés : la barre et les notifications sont servies par Quickshell.
 - Plusieurs configs contiennent le chemin absolu `/home/zogoue_charles` (l'`@import` des CSS GTK,
   `hyprlock.conf`, `autostart.lua`…). Sous un autre nom d'utilisateur, `install.sh` liste ces
   fichiers à adapter.
-- Restent à faire à la main : `rclone config` (distant `gdrive`, monté au démarrage), les
-  connexions (1Password, navigateurs), et ouvrir une session « Hyprland ».
+- Restent à faire à la main : les connexions (1Password, navigateurs), ouvrir une session
+  « Hyprland », et cloner mon dépôt `scripts` (privé) dans `~/Projets/scripts`, dont dépend le
+  correctif DNS de la page Réseau. `install.sh` rappelle à la fin ce qui manque.
 - Ce dépôt refait l'environnement de travail, pas le système : pour revenir en arrière sur une
   mise à jour qui casse tout, c'est Timeshift.

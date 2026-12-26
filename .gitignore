@@ -7,7 +7,7 @@ node_modules/
 __pycache__/
 .claude/
 
-# Réglages écrits par le volet Paramètres de Quickshell (écrans, délais de veille)
+# Réglages écrits par la fenêtre Paramètres de Quickshell (écrans, veille, options Hyprland)
 .config/hypr/generated/
 
 # Sauvegardes et archives locales
