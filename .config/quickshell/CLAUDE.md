@@ -31,6 +31,9 @@ qs kill -c minimal
 qs log                 # logs of a daemonized instance (qs -d)
 ```
 
+Adding a component: create its file BEFORE editing the one that uses it, and the running bar loads both
+without a restart (measured 2026-12-26).
+
 Two runtime gotchas seen on this machine (Quickshell 0.3.2 running on Qt 6.12.1, built for 6.12.0):
 
 - After a hot reload **fails**, the instance can keep reporting `X is not a type` for an inline
@@ -59,9 +62,9 @@ no import statement. Adding a new component means dropping a `.qml` file in the 
 else needs updating.
 
 **Per-monitor instantiation.** `shell.qml` → `ShellRoot` → `Variants { model: Quickshell.screens }`
-→ one `Scope` per screen holding `Bar` and `ScreenCorners`. `Variants` injects `modelData` into the
-Scope, which passes it on (`Bar.modelData`, `ScreenCorners.screen`). Any new top-level window
-replicated across monitors goes in that Scope.
+→ one `Scope` per screen holding `Bar`, `ScreenCorners`, `NotificationToasts` and `StageStrip`. `Variants`
+injects `modelData` into the Scope, which passes it on (`Bar.modelData`, `ScreenCorners.screen`). Any new
+top-level window replicated across monitors goes in that Scope.
 
 **Screen corners.** `ScreenCorners.qml` creates four `ScreenCorner.qml` windows per screen: tiny
 r×r overlay surfaces (not one fullscreen transparent layer, which the compositor would have to blend
@@ -145,6 +148,25 @@ in `Island.qml`, and `scripts/shelf.py` for everything on disk or network. Traps
   any download so that logged-in sites work. Never ask Zen for `image/jpeg`: it comes out grayscale.
 - Local files are referenced, never copied or deleted; web images and files under `/tmp` are copied to
   `Quickshell.dataPath("shelf")`, and go to the trash when removed (`owned`).
+
+**Stage strip (« bande de cartes », since 2026-12-26).** After macOS's Stage Manager: the OTHER workspaces of a
+screen wait as small cards at its left edge, hidden by default. One card per workspace, not per window; choosing
+one switches workspace, and no window is ever moved or resized. `Stage.qml` (singleton: the screen it is out on,
+mouse or keyboard mode, IPC target `stage`: `next`, `close`), `StageStrip.qml` (one per screen: the 2 px sensitive
+edge, and the strip, a fullscreen overlay window that only exists while out), `StageCard.qml` (thumbnails, icons,
+workspace number, and the card growing onto the real windows). Mouse: rest 120 ms against the left edge, it leaves
+with the pointer. Keyboard: `Super+Tab` (a short press leaves it out; Super held, each Tab moves on and releasing
+goes there), then arrows, Enter, the digit shown on a card, Escape. Traps, all measured:
+- Thumbnails are captured ONCE, as the strip comes out: `live: true` on two windows cost 30 % of a core.
+- `switchDelay`/`settleDelay` hide the `workspaces` slide of `~/.config/hypr/modules/animations.lua` behind the
+  grown card. Change that animation and they must follow, or the same window shows twice.
+- `cards` is updated by hand, and not while a card flies: a `Binding` with `when: false` stays bound, so the
+  chosen card was destroyed as its workspace became active.
+- The edge is on the Top layer, below fullscreen windows: no strip over a game or a video.
+- As the strip unmaps, Hyprland sends the edge below an enter for a pointer that never moved (`edge.stale`).
+- The cards are children of the hovered Item; as siblings they hid the pointer from it and the strip closed.
+- Out by keyboard, it holds the keyboard: any new window, layer or workspace change closes it (`onRawEvent`).
+  A new layer that opens by itself, as the notifications do, must be added to `ours`.
 
 **Launcher.** `Launcher.qml` (singleton: state, IPC target `launcher` with `toggle/open/hide(tab)`,
 data and actions) + `LauncherPopup.qml` (a `Popup` with `Exclusive` keyboard focus, opened by a

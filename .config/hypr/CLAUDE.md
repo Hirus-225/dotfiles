@@ -57,7 +57,7 @@ Each module owns one concern:
 - `workspaces.lua` — window rules (floating apps, sizes, special-workspace assignment) AND resize keybinds. Repetitive float+center+size rules are generated from a table literal.
 - `input.lua` — `us`/`mac` layout by default, per-device override (`casue-usb-kb` → French azerty) via `hl.device`. Natural scroll + 3-finger workspace gesture via `hl.gesture`.
 - `apparence.lua` — look & feel (gaps, blur, shadows, rounding) plus `hl.layer_rule` blur for waybar/swaync/rofi/gtklock.
-- `animations.lua` — `hl.curve` (beziers) + `hl.animation` (leaves), plus dwindle/master/misc.
+- `animations.lua` — `hl.curve` (beziers) + `hl.animation` (leaves), plus dwindle/master/misc. The `workspaces` leaf has a counterpart in Quickshell: `settleDelay` in `StageStrip.qml`.
 - `autostart.lua` — the old `exec-once` list, now `hl.on("hyprland.start", ...)` + `hl.exec_cmd`. That event fires only at startup, not on `hyprctl reload`, which preserves exec-once semantics. `hl.exec_cmd` runs its argument through a shell, so `&&`, `&` and `$(...)` work.
 
 ### Lua API reference

@@ -102,3 +102,11 @@ hl.layer_rule({
 	match = { namespace = "^quickshell-shelf$" },
 	no_anim = true,
 })
+
+-- Bande de cartes de Quickshell (StageStrip.qml) : les cartes glissent et
+-- s'envolent d'elles-mêmes, un fondu de Hyprland par-dessus les brouillerait.
+hl.layer_rule({
+	name = "noanim-quickshell-stage",
+	match = { namespace = "^quickshell-stage(-edge)?$" },
+	no_anim = true,
+})

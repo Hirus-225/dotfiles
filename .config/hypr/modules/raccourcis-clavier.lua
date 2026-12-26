@@ -76,6 +76,12 @@ hl.bind(mainMod .. " + D", hl.dsp.exec_cmd(panels .. "notifications"), { descrip
 hl.bind(mainMod .. " + SHIFT + D", hl.dsp.exec_cmd(panels .. "dnd"), { description = "Ne pas déranger" })
 hl.bind(mainMod .. " + CONTROL + D", hl.dsp.exec_cmd(panels .. "clearNotifications"), { description = "Effacer les notifications" })
 
+-- Bande de cartes (~/.config/quickshell/minimal/StageStrip.qml) : les autres
+-- espaces, au bord gauche. Bref : elle sort et reste. Super tenu : chaque Tab
+-- passe à la suivante, relâcher y va. Pousser la souris contre le bord gauche la
+-- sort aussi.
+hl.bind(mainMod .. " + Tab", hl.dsp.exec_cmd("qs ipc -c minimal call stage next"), { description = "Cartes des autres espaces" })
+
 -- Toggle Fullscreen (Mode Focus)
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen(0), { description = "Plein écran" })
 

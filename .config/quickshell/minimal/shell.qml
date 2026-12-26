@@ -1,8 +1,9 @@
 import Quickshell
 import qs.settings
 
-// Par écran : la barre et les quatre coins arrondis. Variants injecte
-// `modelData` (l'écran) dans le Scope, qui le transmet aux deux.
+// Par écran : la barre, les quatre coins arrondis, les notifications et la
+// bande de cartes. Variants injecte `modelData` (l'écran) dans le Scope, qui le
+// transmet à chacun.
 ShellRoot {
     Variants {
         model: Quickshell.screens
@@ -15,6 +16,7 @@ ShellRoot {
             Bar { modelData: perScreen.modelData }
             ScreenCorners { screen: perScreen.modelData }
             NotificationToasts { modelData: perScreen.modelData }
+            StageStrip { screen: perScreen.modelData }
         }
     }
 
