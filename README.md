@@ -92,6 +92,13 @@ greeter/              écran de connexion, copié dans /etc/greetd (--only greet
 Les docs détaillées de chaque config sont dans `.config/hypr/CLAUDE.md` et
 `.config/quickshell/CLAUDE.md`.
 
+## Le mot de passe de sudo
+
+`~/.local/bin/sudo` passe devant `/usr/bin/sudo` et fait demander le mot de passe par une fenêtre
+de la barre, qui montre la commande exacte et les essais restants. Hors session graphique, en SSH ou
+barre arrêtée, l'invite habituelle revient dans le terminal. Pour s'en passer : `/usr/bin/sudo …`.
+Annuler compte comme un échec pour `pam_faillock` (3 échecs = compte bloqué 10 min).
+
 ## Ce qui n'est pas versionné
 
 Voir `.gitignore`. Notamment :

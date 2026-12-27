@@ -26,4 +26,10 @@ ShellRoot {
         active: SettingsUi.open
         SettingsWindow {}
     }
+
+    // Le mot de passe de sudo (Sudo.qml) : une fenêtre, sur l'écran actif.
+    LazyLoader {
+        active: Sudo.mapped
+        SudoPrompt { screen: Sudo.screen }
+    }
 }

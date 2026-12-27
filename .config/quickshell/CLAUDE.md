@@ -168,6 +168,21 @@ goes there), then arrows, Enter, the digit shown on a card, Escape. Traps, all m
 - Out by keyboard, it holds the keyboard: any new window, layer or workspace change closes it (`onRawEvent`).
   A new layer that opens by itself, as the notifications do, must be added to `ours`.
 
+**sudo prompt (since 2026-12-27).** `~/.local/bin/sudo` (repo `.local/bin/sudo`) adds `-A` to `/usr/bin/sudo`
+when this bar listens; sudo then runs `scripts/sudo-askpass.py`, which talks JSON lines to `Sudo.qml` (singleton,
+`SocketServer` on `$XDG_RUNTIME_DIR/qs-sudo.sock`, override `QS_SUDO_SOCKET`); `SudoPrompt.qml` is the window
+(one, in `shell.qml`, `Exclusive` keyboard). The bar checks nothing: only sudo judges the password. Traps:
+- Cancelling costs a `pam_faillock` failure, as a wrong password does (measured). Never test with the real sudo:
+  imitate it with a small program that runs `$SUDO_ASKPASS` up to three times, in a nested Hyprland.
+- sudo never says it accepted: after answering, askpass forks a watcher that reports `running` (sudo has a child)
+  or `gone`. A refusal shows as a new request from the same sudo pid.
+- No `ack` within 1.5 s, or the connection lost: askpass falls back to the terminal, so a broken bar never costs sudo.
+- Everything shown comes from another process: `Text.PlainText`, unprintable characters replaced, long commands
+  cut in the middle.
+
+**Centered windows.** `Modal.qml` (veil, blur by namespace in `apparence.lua`, `Exclusive` keyboard, `shake()`) is the
+base of `SudoPrompt` and `NotePrompt`; `ModalHint.qml` is their clickable key hint. Bubbles under the bar use `Popup`.
+
 **Launcher.** `Launcher.qml` (singleton: state, IPC target `launcher` with `toggle/open/hide(tab)`,
 data and actions) + `LauncherPopup.qml` (a `Popup` with `Exclusive` keyboard focus, opened by a
 `LazyLoader` in `Bar.qml` on the Hyprland-focused screen only). Tabs: `apps` (`DesktopEntries`,

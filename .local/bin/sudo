@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+
+# Passe devant /usr/bin/sudo (~/.local/bin est en tête du PATH) pour que le mot
+# de passe soit demandé par une fenêtre de la barre Quickshell
+# (minimal/Sudo.qml) au lieu du terminal. Aucun droit ici : le vrai sudo décide
+# de tout, ce script ne fait qu'ajouter -A (askpass).
+#
+# Au moindre doute, sudo ordinaire : hors session Wayland (TTY), en SSH, barre
+# arrêtée, ou options qui disent déjà comment lire le mot de passe.
+# Pour s'en passer une fois : /usr/bin/sudo …
+
+real=/usr/bin/sudo
+askpass="$HOME/.config/quickshell/minimal/scripts/sudo-askpass.py"
+socket="${QS_SUDO_SOCKET:-$XDG_RUNTIME_DIR/qs-sudo.sock}"
+
+if [ $# -eq 0 ] || [ -z "$WAYLAND_DISPLAY" ] || [ -n "$SSH_CONNECTION" ] \
+    || [ ! -S "$socket" ] || [ ! -x "$askpass" ]; then
+    exec "$real" "$@"
+fi
+
+# Options de sudo seulement : on s'arrête à la commande, dont les options ne
+# nous regardent pas (`sudo grep -n …`).
+skip=0
+for arg in "$@"; do
+    if [ "$skip" = 1 ]; then skip=0; continue; fi
+    case "$arg" in
+        --askpass|--stdin|--non-interactive) exec "$real" "$@" ;;
+        --) break ;;
+        # Options longues dont la valeur est l'argument suivant.
+        --close-from|--chdir|--group|--host|--prompt|--chroot|--role|--type|--command-timeout|--other-user|--user)
+            skip=1 ;;
+        --*) ;;
+        -?*)
+            # Options courtes, éventuellement groupées (-nu root).
+            letters="${arg#-}"
+            while [ -n "$letters" ]; do
+                c="${letters:0:1}"; letters="${letters:1}"
+                case "$c" in
+                    A|S|n) exec "$real" "$@" ;;
+                    # -h seul est l'aide ; suivi d'une valeur, un hôte.
+                    C|D|g|h|p|R|r|t|T|U|u)
+                        [ -n "$letters" ] || skip=1
+                        break ;;
+                esac
+            done ;;
+        *=*) ;;          # VAR=valeur
+        *) break ;;      # la commande
+    esac
+done
+
+SUDO_ASKPASS="$askpass" exec "$real" -A "$@"

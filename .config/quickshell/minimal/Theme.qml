@@ -128,6 +128,10 @@ Singleton {
     readonly property color lockVeil: Qt.rgba(bg.r, bg.g, bg.b, 0.32)
     readonly property color lockBand: Qt.rgba(bg.r, bg.g, bg.b, 0.80)
 
+    // Voile derrière les fenêtres centrées (Modal.qml : sudo, note rapide), posé
+    // sur l'écran flouté par Hyprland.
+    readonly property color modalVeil: Qt.rgba(bg.r, bg.g, bg.b, 0.55)
+
     // Silhouette commune des trois bulles (voir Popup.qml).
     property int popupRadius: 14
     property int popupGap: 8

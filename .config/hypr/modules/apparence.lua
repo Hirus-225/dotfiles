@@ -110,3 +110,15 @@ hl.layer_rule({
 	match = { namespace = "^quickshell-stage(-edge)?$" },
 	no_anim = true,
 })
+
+-- Fenêtres centrées de Quickshell (Modal.qml : sudo, note rapide) : tout l'écran flouté derrière un voile.
+-- xray désactivé ici : sinon le flou traverserait les fenêtres et ne montrerait
+-- que le fond d'écran. Simple fondu, la bulle s'anime d'elle-même.
+hl.layer_rule({
+	name = "blur-quickshell-modal",
+	match = { namespace = "^quickshell-sudo$" },
+	blur = true,
+	xray = false,
+	ignore_alpha = 0.05,
+	animation = "fade",
+})
