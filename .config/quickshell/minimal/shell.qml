@@ -32,4 +32,10 @@ ShellRoot {
         active: Sudo.mapped
         SudoPrompt { screen: Sudo.screen }
     }
+
+    // La note rapide (Note.qml), Super+E.
+    LazyLoader {
+        active: Note.mapped
+        NotePrompt { screen: Note.screen }
+    }
 }

@@ -276,6 +276,9 @@ Singleton {
     // Mêmes commandes que les raccourcis de raccourcis-clavier.lua. Le délai
     // laisse à la bulle le temps de disparaître avant la capture.
     readonly property var tools: [
+        { id: "note", label: "Note rapide", subtitle: "Dans ~/Documents/01 - Perso/Quick-Notes",
+          keys: "note rapide ecrire journal notion memo", glyph: "\u{F0EB5}",
+          command: ["sh", "-c", "sleep 0.3; qs ipc -c minimal call note open"] },
         { id: "shot-area", label: "Capture d'une zone", subtitle: "Copiée dans le presse-papiers",
           keys: "capture ecran screenshot zone selection", glyph: "\u{F019E}",
           command: ["sh", "-c", 'sleep 0.4; grim -g "$(slurp)" - | wl-copy && notify-send -t 2000 "Capture d\'écran" "Zone copiée dans le presse-papiers"'] },

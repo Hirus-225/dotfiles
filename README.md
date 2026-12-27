@@ -99,6 +99,12 @@ de la barre, qui montre la commande exacte et les essais restants. Hors session 
 barre arrêtée, l'invite habituelle revient dans le terminal. Pour s'en passer : `/usr/bin/sudo …`.
 Annuler compte comme un échec pour `pam_faillock` (3 échecs = compte bloqué 10 min).
 
+## Notes rapides
+
+`Super+E` ouvre une bulle de note : `Ctrl+Entrée` enregistre, `Échap` ferme en gardant le brouillon,
+`Ctrl+J` bascule entre une note par fichier et le journal du jour. Les notes sont des fichiers Markdown
+dans `~/Documents/01 - Perso/Quick-Notes`, à importer dans Notion.
+
 ## Ce qui n'est pas versionné
 
 Voir `.gitignore`. Notamment :

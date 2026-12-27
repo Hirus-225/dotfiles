@@ -64,6 +64,10 @@ hl.bind(
 -- Fenêtre Paramètres de Quickshell (settings/SettingsWindow.qml), sans repli.
 hl.bind(mainMod .. " + comma", hl.dsp.exec_cmd("qs ipc -c minimal call settings toggle"), { description = "Paramètres" })
 
+-- Note rapide (minimal/Note.qml), rangée en Markdown dans ~/Documents/01 - Perso/Quick-Notes.
+-- Le même raccourci referme ; le brouillon est gardé.
+hl.bind(mainMod .. " + E", hl.dsp.exec_cmd("qs ipc -c minimal call note toggle"), { description = "Note rapide" })
+
 -- Bulles de la barre Quickshell (~/.config/quickshell/minimal/Panels.qml) :
 -- elles s'ouvrent sur l'écran qui a le focus, et le même raccourci les referme.
 -- Pas de repli : sans la barre, il n'y a ni centre de contrôle ni serveur de

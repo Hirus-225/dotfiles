@@ -116,7 +116,7 @@ hl.layer_rule({
 -- que le fond d'écran. Simple fondu, la bulle s'anime d'elle-même.
 hl.layer_rule({
 	name = "blur-quickshell-modal",
-	match = { namespace = "^quickshell-sudo$" },
+	match = { namespace = "^quickshell-(sudo|note)$" },
 	blur = true,
 	xray = false,
 	ignore_alpha = 0.05,

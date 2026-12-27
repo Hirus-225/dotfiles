@@ -183,6 +183,13 @@ when this bar listens; sudo then runs `scripts/sudo-askpass.py`, which talks JSO
 **Centered windows.** `Modal.qml` (veil, blur by namespace in `apparence.lua`, `Exclusive` keyboard, `shake()`) is the
 base of `SudoPrompt` and `NotePrompt`; `ModalHint.qml` is their clickable key hint. Bubbles under the bar use `Popup`.
 
+**Quick note (since 2026-12-27).** `Super+E`, or « note » in the launcher. `Note.qml` (singleton: draft in
+`Quickshell.statePath("note-draft.json")`, folder `dir` = `~/Documents/01 - Perso/Quick-Notes`, override
+`QS_NOTES_DIR`, IPC target `note`: `toggle`, `open`, `close`), `NotePrompt.qml` (the window), `scripts/note.py`
+(writes; never overwrites). Mode « Note »: one Markdown file per note, named after the title and without an H1,
+the file name being meant as the Notion page title. Mode « Journal » (Ctrl+J): appended to `Journal YYYY-MM-DD.md`.
+The draft is cleared only once the file is written.
+
 **Launcher.** `Launcher.qml` (singleton: state, IPC target `launcher` with `toggle/open/hide(tab)`,
 data and actions) + `LauncherPopup.qml` (a `Popup` with `Exclusive` keyboard focus, opened by a
 `LazyLoader` in `Bar.qml` on the Hyprland-focused screen only). Tabs: `apps` (`DesktopEntries`,
