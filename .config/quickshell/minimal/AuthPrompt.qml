@@ -1,19 +1,23 @@
 import Quickshell.Wayland
 import QtQuick
 
-// La fenêtre de mot de passe de sudo. État et dialogue avec sudo : Sudo.qml.
-// Un clic à côté ne la ferme pas : annuler coûte un essai (voir Sudo.qml).
+// La fenêtre de mot de passe, pour sudo (Sudo.qml) comme pour les applications
+// graphiques (Polkit.qml) : `source` est l'un des deux, voir AuthState.qml.
+// Un clic à côté ne la ferme pas : annuler peut coûter un essai.
 Modal {
     id: root
 
-    open: Sudo.open
-    WlrLayershell.namespace: "quickshell-sudo"
+    required property AuthState source
 
-    onDismissed: Sudo.mapped = false
+    screen: source.screen
+    open: source.open
+    WlrLayershell.namespace: "quickshell-auth"
+
+    onDismissed: root.source.mapped = false
     onClickedOutside: field.forceActiveFocus()
 
     Connections {
-        target: Sudo
+        target: root.source
 
         function onAsked(): void {
             field.clear();
@@ -53,7 +57,7 @@ Modal {
             StyledText {
                 width: parent.width
                 visible: text !== ""
-                text: Sudo.request?.from ? "Demandée par " + Sudo.request.from : ""
+                text: root.source.subtitle
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 font.pixelSize: Theme.fontSize - 2
@@ -62,7 +66,7 @@ Modal {
         }
     }
 
-    // La commande exacte. PlainText : un argument contenant des balises
+    // La commande exacte, ou la phrase de polkit. PlainText : un argument contenant des balises
     // ne doit pas pouvoir changer ce qu'on lit.
     Rectangle {
         width: parent.width
@@ -76,9 +80,9 @@ Modal {
             x: 12
             y: 10
             width: parent.width - 24
-            text: Sudo.request?.command ?? ""
+            text: root.source.detail
             textFormat: Text.PlainText
-            wrapMode: Text.WrapAnywhere
+            wrapMode: root.source.detailIsCommand ? Text.WrapAnywhere : Text.Wrap
             maximumLineCount: 6
             elide: Text.ElideRight
         }
@@ -87,7 +91,7 @@ Modal {
     StyledText {
         width: parent.width
         visible: text !== ""
-        text: Sudo.request?.prompt ?? ""
+        text: root.source.prompt
         textFormat: Text.PlainText
         elide: Text.ElideRight
         font.pixelSize: Theme.fontSize - 2
@@ -100,9 +104,9 @@ Modal {
         radius: 10
         color: Theme.fgSurface
         border.width: 1
-        border.color: Sudo.statusIsError ? Theme.alert
+        border.color: root.source.statusIsError ? Theme.alert
                       : field.activeFocus ? Theme.accent : Theme.fgLine
-        opacity: Sudo.checking ? 0.5 : 1
+        opacity: root.source.checking ? 0.5 : 1
 
         TextInput {
             id: field
@@ -110,8 +114,8 @@ Modal {
             anchors { fill: parent; leftMargin: 14; rightMargin: 14 }
             verticalAlignment: TextInput.AlignVCenter
             focus: true
-            readOnly: Sudo.checking
-            echoMode: TextInput.Password
+            readOnly: root.source.checking
+            echoMode: root.source.echo ? TextInput.Normal : TextInput.Password
             passwordCharacter: "•"
             passwordMaskDelay: 0
 
@@ -126,15 +130,15 @@ Modal {
 
             function send(): void {
                 const password = text;
-                if (Sudo.checking || password === "") return;
+                if (root.source.checking || password === "") return;
                 clear();
-                Sudo.submit(password);
+                root.source.submit(password);
             }
 
             onAccepted: send()
-            Keys.onEscapePressed: Sudo.cancel()
+            Keys.onEscapePressed: root.source.cancel()
             Keys.onPressed: event => {
-                if (event.key === Qt.Key_CapsLock) Sudo.refreshCaps();
+                if (event.key === Qt.Key_CapsLock) root.source.refreshCaps();
                 event.accepted = false;
             }
         }
@@ -144,12 +148,12 @@ Modal {
     // « Vérification… » et le verdict.
     StyledText {
         width: parent.width
-        text: Sudo.capsLock && !Sudo.checking ? Glyphs.capsLock + "  Verr. Maj. activé"
-              + (Sudo.status ? "\n" + Sudo.status : "") : Sudo.status || " "
+        text: root.source.capsLock && !root.source.checking ? Glyphs.capsLock + "  Verr. Maj. activé"
+              + (root.source.status ? "\n" + root.source.status : "") : root.source.status || " "
         wrapMode: Text.WordWrap
         font.pixelSize: Theme.fontSize - 2
-        color: Sudo.statusIsError ? Theme.alert
-               : Sudo.capsLock ? Theme.accent : Theme.fgSecondary
+        color: root.source.statusIsError ? Theme.alert
+               : root.source.capsLock ? Theme.accent : Theme.fgSecondary
     }
 
     Item {
@@ -159,14 +163,14 @@ Modal {
         ModalHint {
             id: confirm
             text: "Entrée  valider"
-            available: field.text !== "" && !Sudo.checking
+            available: field.text !== "" && !root.source.checking
             onTriggered: field.send()
         }
         ModalHint {
             anchors.right: parent.right
             text: "Échap  annuler"
-            available: !Sudo.checking
-            onTriggered: Sudo.cancel()
+            available: !root.source.checking
+            onTriggered: root.source.cancel()
         }
     }
 
@@ -180,8 +184,8 @@ Modal {
         Rectangle {
             height: parent.height
             radius: 1
-            width: parent.width * Sudo.remaining / Sudo.timeout
-            color: Sudo.remaining <= 30 ? Theme.alert : Theme.accent
+            width: parent.width * root.source.remaining / root.source.timeout
+            color: root.source.remaining <= 30 ? Theme.alert : Theme.accent
         }
     }
 }

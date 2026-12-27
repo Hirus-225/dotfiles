@@ -170,8 +170,8 @@ goes there), then arrows, Enter, the digit shown on a card, Escape. Traps, all m
 
 **sudo prompt (since 2026-12-27).** `~/.local/bin/sudo` (repo `.local/bin/sudo`) adds `-A` to `/usr/bin/sudo`
 when this bar listens; sudo then runs `scripts/sudo-askpass.py`, which talks JSON lines to `Sudo.qml` (singleton,
-`SocketServer` on `$XDG_RUNTIME_DIR/qs-sudo.sock`, override `QS_SUDO_SOCKET`); `SudoPrompt.qml` is the window
-(one, in `shell.qml`, `Exclusive` keyboard). The bar checks nothing: only sudo judges the password. Traps:
+`SocketServer` on `$XDG_RUNTIME_DIR/qs-sudo.sock`, override `QS_SUDO_SOCKET`); `AuthPrompt.qml` is the window
+(one per source, in `shell.qml`, `Exclusive` keyboard); countdown, faillock budget and Caps Lock are in `AuthState.qml`. The bar checks nothing: only sudo judges the password. Traps:
 - Cancelling costs a `pam_faillock` failure, as a wrong password does (measured). Never test with the real sudo:
   imitate it with a small program that runs `$SUDO_ASKPASS` up to three times, in a nested Hyprland.
 - sudo never says it accepted: after answering, askpass forks a watcher that reports `running` (sudo has a child)
@@ -180,8 +180,18 @@ when this bar listens; sudo then runs `scripts/sudo-askpass.py`, which talks JSO
 - Everything shown comes from another process: `Text.PlainText`, unprintable characters replaced, long commands
   cut in the middle.
 
+**polkit agent (since 2026-12-27).** `Polkit.qml` (singleton over `AuthState`, `PolkitAgent`) shows the same
+`AuthPrompt` for graphical apps. It replaces `hyprpolkitagent` (kept installed, disabled): one agent per session, and
+without the bar there is none. Quickshell does not retry a refused registration, so the agent is recreated (5 tries,
+then `qs ipc -c minimal call polkit register`; `status` tells). Traps, measured with a fake polkitd and PAM helper:
+- Two requests at once: Quickshell 0.3.2 forgets the first. It is refused once the second is settled; refusing it
+  at once loses the second, resuming it later is unreliable (the object may be gone).
+- Setting `selectedIdentity` restarts PAM sessions: done only when the first administrator offered is not the user.
+- Cancelling costs a `pam_faillock` failure here too (measured on the real system).
+- To test: private system bus (`DBUS_SYSTEM_BUS_ADDRESS`) and `bwrap` to bind a fake `/run/polkit/agent-helper.socket`.
+
 **Centered windows.** `Modal.qml` (veil, blur by namespace in `apparence.lua`, `Exclusive` keyboard, `shake()`) is the
-base of `SudoPrompt` and `NotePrompt`; `ModalHint.qml` is their clickable key hint. Bubbles under the bar use `Popup`.
+base of `AuthPrompt` and `NotePrompt`; `ModalHint.qml` is their clickable key hint. Bubbles under the bar use `Popup`.
 
 **Quick note (since 2026-12-27).** `Super+E`, or « note » in the launcher. `Note.qml` (singleton: draft in
 `Quickshell.statePath("note-draft.json")`, folder `dir` = `~/Documents/01 - Perso/Quick-Notes`, override

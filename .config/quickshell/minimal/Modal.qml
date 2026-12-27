@@ -4,7 +4,7 @@ import QtQuick
 import QtQuick.Effects
 
 // Fenêtre centrée qui PREND le clavier, sur un écran voilé et flouté : mot de
-// passe de sudo (SudoPrompt.qml), note rapide (NotePrompt.qml). Les bulles
+// passe (AuthPrompt.qml), note rapide (NotePrompt.qml). Les bulles
 // accrochées à la barre, elles, étendent Popup.qml.
 //
 // Le propriétaire pilote `open` ; `dismissed()` arrive quand la sortie est jouée,

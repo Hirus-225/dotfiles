@@ -99,6 +99,10 @@ de la barre, qui montre la commande exacte et les essais restants. Hors session 
 barre arrêtée, l'invite habituelle revient dans le terminal. Pour s'en passer : `/usr/bin/sudo …`.
 Annuler compte comme un échec pour `pam_faillock` (3 échecs = compte bloqué 10 min).
 
+Les applications graphiques (polkit) passent par la même fenêtre. polkit n'accepte qu'un agent par
+session, `hyprpolkitagent` ne sert donc plus que de repli. S'il est activé :
+`systemctl --user disable --now hyprpolkitagent && qs ipc -c minimal call polkit register`.
+
 ## Notes rapides
 
 `Super+E` ouvre une bulle de note : `Ctrl+Entrée` enregistre, `Échap` ferme en gardant le brouillon,

@@ -111,12 +111,12 @@ hl.layer_rule({
 	no_anim = true,
 })
 
--- Fenêtres centrées de Quickshell (Modal.qml : sudo, note rapide) : tout l'écran flouté derrière un voile.
+-- Fenêtres centrées de Quickshell (Modal.qml : mot de passe, note rapide) : tout l'écran flouté derrière un voile.
 -- xray désactivé ici : sinon le flou traverserait les fenêtres et ne montrerait
 -- que le fond d'écran. Simple fondu, la bulle s'anime d'elle-même.
 hl.layer_rule({
 	name = "blur-quickshell-modal",
-	match = { namespace = "^quickshell-(sudo|note)$" },
+	match = { namespace = "^quickshell-(auth|note)$" },
 	blur = true,
 	xray = false,
 	ignore_alpha = 0.05,

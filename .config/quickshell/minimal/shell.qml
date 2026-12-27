@@ -30,7 +30,13 @@ ShellRoot {
     // Le mot de passe de sudo (Sudo.qml) : une fenêtre, sur l'écran actif.
     LazyLoader {
         active: Sudo.mapped
-        SudoPrompt { screen: Sudo.screen }
+        AuthPrompt { source: Sudo }
+    }
+
+    // Celui que demandent les applications graphiques (Polkit.qml).
+    LazyLoader {
+        active: Polkit.mapped
+        AuthPrompt { source: Polkit }
     }
 
     // La note rapide (Note.qml), Super+E.

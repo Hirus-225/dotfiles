@@ -128,7 +128,7 @@ Singleton {
     readonly property color lockVeil: Qt.rgba(bg.r, bg.g, bg.b, 0.32)
     readonly property color lockBand: Qt.rgba(bg.r, bg.g, bg.b, 0.80)
 
-    // Voile derrière les fenêtres centrées (Modal.qml : sudo, note rapide), posé
+    // Voile derrière les fenêtres centrées (Modal.qml : mot de passe, note rapide), posé
     // sur l'écran flouté par Hyprland.
     readonly property color modalVeil: Qt.rgba(bg.r, bg.g, bg.b, 0.55)
 

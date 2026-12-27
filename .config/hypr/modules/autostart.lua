@@ -27,9 +27,11 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd("wl-paste --type text --watch cliphist store")
 	hl.exec_cmd("wl-paste --type image --watch cliphist store")
 
-	-- Agent polkit (élévations GUI : blueman, gnome-disks, montages…)
-	-- Nécessite le paquet : yay -S hyprpolkitagent
-	hl.exec_cmd("systemctl --user start hyprpolkitagent")
+	-- Agent polkit (élévations GUI : blueman, gnome-disks, montages…) : la barre
+	-- Quickshell (minimal/Polkit.qml). hyprpolkitagent reste installé en repli,
+	-- mais désactivé : polkit n'accepte qu'un agent par session.
+	-- Retour en arrière : systemctl --user enable --now hyprpolkitagent, puis
+	-- relancer la barre.
 
 	-- SwayOSD n'est plus lancé : l'îlot de la barre Quickshell affiche volume,
 	-- luminosité, clavier ET verrouillage majuscule (capslock_osd.sh).
