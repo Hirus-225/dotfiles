@@ -80,7 +80,7 @@ palette sources, by priority: **matugen** (`~/.cache/matugen/quickshell.json`, M
 Material-only roles equal to the old pywal colors). `Theme.paletteSource` says which one is live;
 deleting the matugen file falls back to pywal on the fly. The Catppuccin literals are only fallbacks
 before load. The matugen file is written by `~/.config/hypr/scripts/refresh_colors.sh` (after pywal;
-the rest of the system stays on pywal). Never hardcode a color or font in a component — add a
+kitty, Neovim, Yazi and GTK get the same roles, Hyprland borders, hyprlock and Rofi stay on pywal). Never hardcode a color or font in a component — add a
 property to `Theme`. Text/icons drawn on `accent` use `accentFg`.
 
 **StyledText.qml is the text base class.** `Clock` and `Battery` extend it rather than `Text`, which

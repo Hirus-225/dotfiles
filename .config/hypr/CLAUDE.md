@@ -84,8 +84,9 @@ Binds carry a `description`, shown by the window's Shortcuts page: give one to e
 Colors are **not hardcoded** — they come from Pywal, generated from the current wallpaper:
 
 1. `scripts/set_wallpaper.sh <image>` (Quickshell wallpaper picker; waypaper does the same via its
-   `post_command`) shows it with awww and runs `wal -i <image> -n`, which writes `~/.cache/wal/colors`.
-   At login, autostart runs `wal -R` (restore the last palette, matching the cached wallpaper awww-daemon restores by itself),
+   `post_command`) shows it with awww and runs `wal -i <image> -n -s`, which writes `~/.cache/wal/colors`.
+   `-s` matters: without it pywal recolors every open terminal, over kitty's matugen palette.
+   At login, autostart runs `wal -R -n -s` (restore the last palette, matching the cached wallpaper awww-daemon restores by itself),
    falling back to `od_outrun_wave.png` only without a pywal cache.
 2. `scripts/refresh_colors.sh` reads that palette and writes it **twice**, atomically:
    - `~/.cache/wal/colors-hyprland.lua` — a Lua table, loaded by `modules/colors.lua`.
@@ -96,7 +97,10 @@ Colors are **not hardcoded** — they come from Pywal, generated from the curren
    only by the Quickshell bar, which watches the file itself. From it (or from pywal if matugen
    failed) it also writes `~/.cache/matugen/colors-swaync.css`, the `@define-color md_*` palette
    that `~/.config/swaync/style.css` imports, so notifications match the bar.
-5. `refresh_colors.sh` then live-reloads every themed component: `hyprctl reload` (waybar, SwayOSD and swaync are gone; Quickshell watches its palette file itself and also serves notifications — `swaync-client -rs` is commented out and swaync's D-Bus activation is masked in `~/.local/share/dbus-1/services/`, see `~/.config/quickshell/CLAUDE.md`). The swaync colors file is still written, for the revert path.
+   `scripts/matugen_apps.py` does the same for kitty (`colors-kitty.conf`, `include`d by `kitty.conf`),
+   Neovim (`colors-nvim.lua`, fed to tokyonight by `~/.config/nvim/lua/plugins/theme.lua`,
+   which watches the file), Yazi and GTK. Pywal only colors Hyprland borders, hyprlock and Rofi, plus the fallbacks.
+5. `refresh_colors.sh` then live-reloads every themed component: `pkill -USR1 -x kitty` (kitty re-reads its config) and `hyprctl reload` (waybar, SwayOSD and swaync are gone; Quickshell watches its palette file itself and also serves notifications — `swaync-client -rs` is commented out and swaync's D-Bus activation is masked in `~/.local/share/dbus-1/services/`, see `~/.config/quickshell/CLAUDE.md`). The swaync colors file is still written, for the revert path.
 
 When changing wallpaper/colors, run `scripts/refresh_colors.sh` rather than reloading Hyprland directly, so all UI components pick up the new palette. Both generated cache files are overwritten on the next Pywal run — never edit them by hand, and never edit the fallback table in `colors.lua` as a way to change colors.
 

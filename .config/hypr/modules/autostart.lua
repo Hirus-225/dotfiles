@@ -20,8 +20,9 @@ hl.on("hyprland.start", function()
 	-- démarrage des couleurs qui ne correspondaient plus au fond affiché.
 	-- od_outrun_wave.png ne sert plus qu'au tout premier démarrage (pas de
 	-- cache pywal). -n : c'est awww qui affiche le fond, pas pywal.
+	-- -s : les terminaux suivent matugen (refresh_colors.sh), pas pywal.
 	hl.exec_cmd(
-		"(wal -R -n -q || wal -i /home/zogoue_charles/Images/Wallpapers/od_outrun_wave.png -n -q) && ~/.config/hypr/scripts/refresh_colors.sh"
+		"(wal -R -n -s -q || wal -i /home/zogoue_charles/Images/Wallpapers/od_outrun_wave.png -n -s -q) && ~/.config/hypr/scripts/refresh_colors.sh"
 	)
 	-- Pas de `awww restore` : awww-daemon réaffiche seul le dernier fond (cache).
 	hl.exec_cmd("wl-paste --type text --watch cliphist store")

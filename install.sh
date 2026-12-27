@@ -301,7 +301,7 @@ step_theme() {
         run magick -size 1920x1080 "gradient:#1e1e2e-#5b6ee1" "$wp"
     fi
     ok "Fond de départ : $wp"
-    run wal -i "$wp" -n -q
+    run wal -i "$wp" -n -s -q
     run cp "$wp" "$HOME/.cache/wal/current_wallpaper.png"
     # refresh_colors.sh recharge aussi Hyprland : hors session, ce rechargement
     # échoue sans gravité, les fichiers de couleurs sont écrits quand même.

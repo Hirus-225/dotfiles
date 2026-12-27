@@ -66,8 +66,9 @@ mv -f "$TMP" "$HYPR_COLORS"
 mv -f "$TMP_LUA" "$HYPR_COLORS_LUA"
 
 # --- Palette Material pour la barre Quickshell (matugen) ---
-# Pywal reste la source de tout le reste ; seule la barre Quickshell lit cette
-# palette (~/.config/quickshell/minimal/Theme.qml), qui lui donne des rôles
+# Pywal reste la source de Hyprland, hyprlock et Rofi. La barre Quickshell lit
+# cette palette (~/.config/quickshell/minimal/Theme.qml), et kitty, Neovim, Yazi
+# et GTK en dérivent (matugen_apps.py). Elle donne des rôles
 # nommés (surface, primary, texte sur primary…) au lieu de 16 couleurs brutes.
 # Quickshell surveille le fichier : pas de rechargement à déclencher.
 #
@@ -150,12 +151,17 @@ with os.fdopen(fd, "w") as f:
 os.replace(tmp, out_path)
 PY
 
-# --- Yazi et GTK (Thunar), mêmes rôles Material que la barre ---
-# Écrit yazi-theme.toml (lien ~/.config/yazi/theme.toml) et colors-gtk{3,4}.css
-# (@import dans ~/.config/gtk-{3,4}.0/gtk.css, lus par le thème adw-gtk3).
+# --- Kitty, Neovim, Yazi et GTK (Thunar), mêmes rôles Material que la barre ---
+# Écrit colors-kitty.conf (include dans kitty.conf), colors-nvim.lua (lu et
+# surveillé par nvim, qui suit donc en direct), yazi-theme.toml (lien
+# ~/.config/yazi/theme.toml) et colors-gtk{3,4}.css (@import dans
+# ~/.config/gtk-{3,4}.0/gtk.css, lus par le thème adw-gtk3).
 # Yazi et les applis GTK relisent leurs couleurs au prochain lancement.
 python3 -I "$HOME/.config/hypr/scripts/matugen_apps.py" \
     "$MATUGEN_OUT" "$HOME/.cache/wal/colors.json" "$(dirname "$SWAYNC_COLORS")"
+
+# Kitty relit sa config sur SIGUSR1 : les fenêtres ouvertes changent aussitôt.
+pkill -USR1 -x kitty
 
 # --- Écran de connexion (greetd) ---
 # Copie la palette là où il peut la lire ; sans effet s'il n'est pas installé.

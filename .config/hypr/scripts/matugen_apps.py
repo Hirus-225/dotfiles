@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Couleurs des gestionnaires de fichiers, alignées sur la barre Quickshell.
+"""Couleurs du terminal, de Neovim et des gestionnaires de fichiers, alignées sur la barre Quickshell.
 
 Appelé par refresh_colors.sh après matugen. Écrit dans ~/.cache/matugen/ :
+  - colors-kitty.conf (include dans ~/.config/kitty/kitty.conf)
+  - colors-nvim.lua   (lu par ~/.config/nvim/lua/plugins/theme.lua)
   - yazi-theme.toml   (lien depuis ~/.config/yazi/theme.toml)
   - colors-gtk3.css   (@import dans ~/.config/gtk-3.0/gtk.css : Thunar, apps GTK3)
   - colors-gtk4.css   (@import dans ~/.config/gtk-4.0/gtk.css : apps libadwaita)
@@ -191,6 +193,46 @@ rules = [
 ]
 """
 write("yazi-theme.toml", yazi)
+
+# --- Kitty --------------------------------------------------------------
+# Même fond et mêmes accents que la barre. Material n'a ni vert ni jaune, dont
+# le terminal a besoin (git diff, invite zsh, avertissements) : deux teintes
+# fixes, de la même clarté que les autres, tirées un peu vers « primary ».
+def mix(a, b, t):
+    """Mélange a vers b ; t = part de b, de 0 à 1."""
+    ca, cb = (bytes.fromhex(x.lstrip("#")[:6]) for x in (a, b))
+    return "#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(ca, cb))
+
+
+GREEN, YELLOW = mix("#a3d9a5", P, 0.15), mix("#ecd08c", P, 0.15)
+ANSI = [HI, ERR, GREEN, YELLOW, P, TER, SEC, FGV]
+# Variantes vives : éclaircies, sauf 8 (texte discret, suggestions de zsh).
+ANSI += [OUT] + [mix(x, "#ffffff", 0.3) for x in ANSI[1:7]] + [FG]
+
+KITTY = {
+    "foreground": FG,
+    "background": c["surface"],
+    "cursor": P,
+    "cursor_text_color": OP,
+    "selection_foreground": OPC,
+    "selection_background": PC,
+    "url_color": P,
+    "active_border_color": P,
+    "inactive_border_color": OV,
+    "active_tab_foreground": OP,
+    "active_tab_background": P,
+    "inactive_tab_foreground": FGV,
+    "inactive_tab_background": HI,
+    **{f"color{i}": x for i, x in enumerate(ANSI)},
+}
+write("colors-kitty.conf", f"# {HEADER}\n" + "".join(f"{k} {v}\n" for k, v in KITTY.items()))
+
+# --- Neovim -------------------------------------------------------------
+# Les rôles tels quels, plus le vert et le jaune du terminal : theme.lua les
+# place dans tokyonight, et surveille ce fichier pour suivre en direct.
+write("colors-nvim.lua", f"-- {HEADER}\nreturn {{\n" + "".join(
+    f'  {k} = "{v}",\n' for k, v in {**c, "green": GREEN, "yellow": YELLOW}.items()
+) + "}\n")
 
 # --- GTK ----------------------------------------------------------------
 # Couleurs nommées de libadwaita, que adw-gtk3 reprend pour GTK3.

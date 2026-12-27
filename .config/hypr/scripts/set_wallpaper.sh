@@ -7,9 +7,10 @@
 # Reprend exactement la chaîne de waypaper (~/.config/waypaper/config.ini) :
 #   1. awww affiche l'image, avec la même transition (vague, 45°, 2 s) ;
 #   2. pywal en tire la palette du système (-n : c'est awww qui affiche le
-#      fond, pywal n'a pas à essayer de le poser lui-même) ;
+#      fond, pywal n'a pas à essayer de le poser lui-même ; -s : les terminaux
+#      suivent matugen, pas pywal) ;
 #   3. copie pour hyprlock, qui lit ~/.cache/wal/current_wallpaper.png ;
-#   4. refresh_colors.sh : Hyprland, hyprlock, waybar, swaync, SwayOSD et la
+#   4. refresh_colors.sh : Hyprland, hyprlock, kitty, Yazi, GTK et la
 #      palette matugen de la barre Quickshell ;
 #   5. lock_wallpaper.sh : fond flouté de l'écran de verrouillage Quickshell.
 
@@ -25,7 +26,7 @@ awww img "$img" \
     --transition-type wave --transition-step 63 --transition-angle 45 \
     --transition-duration 2 --transition-fps 60
 
-wal -i "$img" -n -q \
+wal -i "$img" -n -s -q \
     && cp "$img" "$HOME/.cache/wal/current_wallpaper.png" \
     && "$HOME/.config/hypr/scripts/refresh_colors.sh"
 
