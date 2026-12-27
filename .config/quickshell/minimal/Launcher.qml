@@ -176,8 +176,7 @@ Singleton {
     }
 
     // --- Alimentation -------------------------------------------------------------
-    // Les cinq entrées de l'ancien powermenu.sh, mêmes commandes et même règle :
-    // tout sauf le verrouillage demande confirmation.
+    // Tout sauf le verrouillage demande confirmation.
     //
     // Déconnexion : `hyprctl dispatch exit` est la syntaxe d'avant Lua, refusée
     // par la config actuelle (vérifié : « ')' expected »). En Lua, dispatch

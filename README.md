@@ -86,7 +86,7 @@ packages/aur.txt      AUR : pywal, matugen, waypaper, puis les applis après « 
 packages/macbook.txt  pilotes du MacBook (avec --macbook)
 greeter/              écran de connexion, copié dans /etc/greetd (--only greeter)
 .config/…             les configs
-.local/…              powermenu.sh, et les deux fichiers qui désactivent swaync
+.local/…              le sudo de la barre, et les deux fichiers qui désactivent swaync
 ```
 
 Les docs détaillées de chaque config sont dans `.config/hypr/CLAUDE.md` et

@@ -14,13 +14,18 @@ hl.bind(mainMod .. " + N", hl.dsp.exec_cmd(prog.fileManager), { description = "F
 hl.bind(mainMod .. " + SHIFT + N", hl.dsp.exec_cmd(prog.fileManagerGui), { description = "Fichiers (Thunar)" })
 -- Lanceur Quickshell (~/.config/quickshell/minimal/Launcher.qml), quatre
 -- onglets : applications, presse-papiers, alimentation, fonds d'écran.
--- Chacun a un repli (Rofi, waypaper) si la barre ne tourne pas : `qs ipc`
--- échoue alors avec un code non nul.
-local launcher = "qs ipc -c minimal call launcher toggle "
-hl.bind(mainMod .. " + SPACE", hl.dsp.exec_cmd(launcher .. "apps || " .. prog.menu), { description = "Lanceur d'applications" })
+-- Si la barre ne tourne pas, `qs ipc` échoue avec un code non nul : on la relance
+-- (-n : jamais en double), puis on ouvre l'onglet dès qu'elle répond (5 s max).
+local function openTab(tab, action)
+	local ipc = "qs ipc -c minimal call launcher "
+	return ipc .. (action or "toggle") .. " " .. tab
+		.. " || { qs -c minimal -n -d; for i in 1 2 3 4 5; do sleep 1; "
+		.. ipc .. "open " .. tab .. " && break; done; }"
+end
+hl.bind(mainMod .. " + SPACE", hl.dsp.exec_cmd(openTab("apps")), { description = "Lanceur d'applications" })
 -- Fonds d'écran : onglet du lanceur Quickshell, repli sur waypaper. Les deux
 -- passent par la même chaîne (awww, pywal, refresh_colors, matugen).
-hl.bind(mainMod .. " + W", hl.dsp.exec_cmd(launcher .. "wallpapers || waypaper"), { description = "Fonds d'écran" })
+hl.bind(mainMod .. " + W", hl.dsp.exec_cmd("qs ipc -c minimal call launcher toggle wallpapers || waypaper"), { description = "Fonds d'écran" })
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo(), { description = "Taille libre dans la mosaïque" }) -- dwindle
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"), { description = "Changer le sens du partage" }) -- dwindle
 hl.bind(mainMod .. " + T", hl.dsp.exec_cmd(prog.terminal), { description = "Terminal" })
@@ -39,25 +44,17 @@ hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("loginctl lock-session"), { descripti
 -- hl.bind(mainMod .. " + SHIFT + B",   hl.dsp.exec_cmd("killall waybar && waybar &")) -- Bouton d'urgence barre
 -- hl.bind(mainMod .. " + R",           hl.dsp.exec_cmd("~/.config/waybar/scripts/launch.sh"))
 
--- Historique du presse-papiers : onglet du lanceur, repli sur l'ancien Rofi.
-hl.bind(
-	mainMod .. " + H",
-	hl.dsp.exec_cmd(
-		launcher
-			.. "clipboard || "
-			.. [[cliphist list | rofi -dmenu -theme ~/.config/rofi/launchers/type-2/style-1.rasi -p "History" | cliphist decode | wl-copy]]
-	),
-	{ description = "Historique du presse-papiers" }
-)
+-- Historique du presse-papiers : onglet du lanceur.
+hl.bind(mainMod .. " + H", hl.dsp.exec_cmd(openTab("clipboard")), { description = "Historique du presse-papiers" })
 
--- Alimentation : onglet du lanceur, repli sur l'ancien powermenu.sh (Rofi).
-hl.bind(mainMod .. " + Escape", hl.dsp.exec_cmd(launcher .. "power || /home/zogoue_charles/.local/bin/powermenu.sh"), { description = "Menu d'alimentation" })
+-- Alimentation : onglet du lanceur.
+hl.bind(mainMod .. " + Escape", hl.dsp.exec_cmd(openTab("power")), { description = "Menu d'alimentation" })
 -- Bouton d'alimentation physique : même menu, au lieu d'éteindre aussitôt (logind
 -- est neutralisé par scripts/power_button.sh). `open` et pas `toggle` : le bouton
 -- est déclaré par deux périphériques, un appui reçu en double refermerait le menu.
 hl.bind(
 	"XF86PowerOff",
-	hl.dsp.exec_cmd("qs ipc -c minimal call launcher open power || /home/zogoue_charles/.local/bin/powermenu.sh"),
+	hl.dsp.exec_cmd(openTab("power", "open")),
 	{ description = "Menu d'alimentation" }
 )
 

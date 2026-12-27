@@ -58,7 +58,6 @@ bluez-obex
 
 # Applis appelées par les raccourcis, vignettes de Thunar et du tiroir à fichiers
 kitty
-rofi
 yazi
 thunar
 thunar-archive-plugin

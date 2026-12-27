@@ -2,8 +2,6 @@ import QtQuick
 
 // Bouton d'extinction de la barre : ouvre l'onglet « Alimentation » du
 // lanceur (Launcher.qml), qui porte les cinq actions et leurs confirmations.
-// Il remplace l'ancien ~/.local/bin/powermenu.sh (Rofi), laissé sur le disque
-// mais plus appelé.
 //
 // Le glyphe est celui de l'entrée « Éteindre » du lanceur (U+F0425,
 // md-power) : la barre et le menu qu'elle ouvre nomment la même chose de la
