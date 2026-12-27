@@ -8,6 +8,7 @@
 .config/wal
 .config/waypaper
 .config/yazi
+.config/nvim
 .config/gtk-3.0
 .config/gtk-4.0
 .config/Thunar
