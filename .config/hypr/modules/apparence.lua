@@ -5,6 +5,7 @@
 -- Voir https://wiki.hypr.land/Configuring/Basics/Variables/
 
 local colors = require("modules.colors")
+local primary, tertiary = "rgb(" .. colors.primary .. ")", "rgb(" .. colors.tertiary .. ")"
 
 -- --- APPARENCE (Look "Glass" & Moderne) ---
 hl.config({
@@ -15,8 +16,8 @@ hl.config({
 
 		col = {
 			-- 3 stops, dégradé animé (voir l'animation `borderangle`)
-			active_border = { colors = { colors.color1, colors.color2, colors.color1 }, angle = 45 },
-			inactive_border = "rgba(595959aa)", -- Gris discret pour les fenêtres inactives
+			active_border = { colors = { primary, tertiary, primary }, angle = 45 },
+			inactive_border = "rgba(" .. colors.outline_variant .. "aa)", -- Gris discret pour les fenêtres inactives
 		},
 
 		layout = "dwindle",
@@ -57,7 +58,7 @@ hl.config({
 	},
 })
 
--- Blur sur les layers (waybar, rofi, etc.)
+-- Blur sur les layers (waybar, gtklock)
 -- NB : en syntaxe Lua, `name` est l'identifiant de la règle et `match.namespace`
 -- est le motif qui cible réellement le layer.
 for _, ns in ipairs({
@@ -65,7 +66,6 @@ for _, ns in ipairs({
 	--"swaync-notification-window",
 	--"swaync-control-center",
 	"gtklock",
-	"rofi",
 }) do
 	hl.layer_rule({
 		name = "blur-" .. ns,

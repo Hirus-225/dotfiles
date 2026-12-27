@@ -66,7 +66,7 @@ hl.config({
         disable_hyprland_logo   = true, -- Désactivé : on utilise awww pour le fond d'écran
         -- Au démarrage, avant awww : ni phrase aléatoire, ni gris par défaut.
         disable_splash_rendering = true,
-        background_color = require("modules.colors").background or "rgb(0f1417)",
+        background_color = "rgb(" .. require("modules.colors").surface .. ")",
         -- Filet de secours du verrou Quickshell (~/.config/quickshell/lock) :
         -- si le client de verrouillage meurt, la session reste verrouillée ;
         -- ceci autorise un NOUVEAU client à reprendre le verrou. Depuis un TTY :

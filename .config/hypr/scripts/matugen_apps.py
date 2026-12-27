@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Couleurs du terminal, de Neovim et des gestionnaires de fichiers, alignées sur la barre Quickshell.
+"""Couleurs de Hyprland, du terminal, de Neovim et des fichiers, alignées sur la barre Quickshell.
 
 Appelé par refresh_colors.sh après matugen. Écrit dans ~/.cache/matugen/ :
+  - colors-hyprland.lua (chargé par ~/.config/hypr/modules/colors.lua)
   - colors-kitty.conf (include dans ~/.config/kitty/kitty.conf)
   - colors-nvim.lua   (lu par ~/.config/nvim/lua/plugins/theme.lua)
   - yazi-theme.toml   (lien depuis ~/.config/yazi/theme.toml)
@@ -193,6 +194,12 @@ rules = [
 ]
 """
 write("yazi-theme.toml", yazi)
+
+# --- Hyprland (bordures, fond avant awww) --------------------------------
+# Hexadécimal nu : apparence.lua met rgb(), ou rgba() avec sa transparence.
+write("colors-hyprland.lua", f"-- {HEADER}\nreturn {{\n" + "".join(
+    f'    {k} = "{v.lstrip("#")[:6]}",\n' for k, v in c.items()
+) + "}\n")
 
 # --- Kitty --------------------------------------------------------------
 # Même fond et mêmes accents que la barre. Material n'a ni vert ni jaune, dont

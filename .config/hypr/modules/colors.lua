@@ -1,36 +1,38 @@
--- Palette Pywal, générée depuis le fond d'écran courant.
+-- Palette matugen (rôles Material), générée depuis le fond d'écran courant : la
+-- même que la barre, kitty, Neovim et Yazi.
 --
--- `scripts/refresh_colors.sh` écrit ~/.cache/wal/colors-hyprland.lua (table Lua)
--- en même temps que le .conf historique (encore utilisé par hyprlock, qui reste
--- en hyprlang). Ce module charge cette table et retombe sur une palette de
--- secours si Pywal n'a pas encore tourné — ainsi la config ne casse jamais.
+-- `scripts/matugen_apps.py`, appelé par `scripts/refresh_colors.sh`, écrit
+-- ~/.cache/matugen/colors-hyprland.lua (table Lua). Ce module la charge et
+-- retombe sur une palette de secours si elle manque : la config ne casse jamais.
+-- hyprlock, resté en hyprlang, lit encore la palette pywal.
+--
+-- Valeurs en hexadécimal nu : "rgb(" .. colors.primary .. ")".
 
--- Palette de secours (dernier état connu). Ne pas éditer à la main : elle sert
--- uniquement de filet si ~/.cache/wal/colors-hyprland.lua est absent.
+-- Palette de secours. Ne pas l'éditer pour changer de couleurs : elle ne sert
+-- que de filet si le fichier généré est absent.
 local fallback = {
-    color0     = "rgb(181b1f)",
-    color1     = "rgb(D19868)",
-    color2     = "rgb(CFA378)",
-    color3     = "rgb(B37A91)",
-    color4     = "rgb(ACB0BA)",
-    color5     = "rgb(C1B3B2)",
-    color6     = "rgb(B996CA)",
-    color7     = "rgb(d1d4da)",
-    color8     = "rgb(929498)",
-    color9     = "rgb(D19868)",
-    color10    = "rgb(CFA378)",
-    color11    = "rgb(B37A91)",
-    color12    = "rgb(ACB0BA)",
-    color13    = "rgb(C1B3B2)",
-    color14    = "rgb(B996CA)",
-    color15    = "rgb(d1d4da)",
-    foreground = "rgb(d1d4da)",
-    background = "rgb(181b1f)",
+    surface                   = "111318",
+    surface_container_low     = "1a1b20",
+    surface_container         = "1e1f25",
+    surface_container_high    = "282a2f",
+    surface_container_highest = "33353a",
+    on_surface                = "e2e2e9",
+    on_surface_variant        = "c4c6d0",
+    outline                   = "8e9099",
+    outline_variant           = "44474f",
+    primary                   = "adc6ff",
+    on_primary                = "102f60",
+    primary_container         = "2b4678",
+    on_primary_container      = "d8e2ff",
+    secondary                 = "bfc6dc",
+    tertiary                  = "debcdf",
+    error                     = "ffb4ab",
+    on_error                  = "690005",
 }
 
 local colors = {}
 
-local path  = (os.getenv("HOME") or "") .. "/.cache/wal/colors-hyprland.lua"
+local path  = (os.getenv("HOME") or "") .. "/.cache/matugen/colors-hyprland.lua"
 local chunk = loadfile(path)
 if chunk then
     local ok, loaded = pcall(chunk)

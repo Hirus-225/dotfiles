@@ -80,7 +80,7 @@ palette sources, by priority: **matugen** (`~/.cache/matugen/quickshell.json`, M
 Material-only roles equal to the old pywal colors). `Theme.paletteSource` says which one is live;
 deleting the matugen file falls back to pywal on the fly. The Catppuccin literals are only fallbacks
 before load. The matugen file is written by `~/.config/hypr/scripts/refresh_colors.sh` (after pywal;
-kitty, Neovim, Yazi and GTK get the same roles, Hyprland borders, hyprlock and Rofi stay on pywal). Never hardcode a color or font in a component — add a
+Hyprland, kitty, Neovim, Yazi and GTK get the same roles, hyprlock stays on pywal). Never hardcode a color or font in a component — add a
 property to `Theme`. Text/icons drawn on `accent` use `accentFg`.
 
 **StyledText.qml is the text base class.** `Clock` and `Battery` extend it rather than `Text`, which
@@ -174,11 +174,11 @@ data and actions) + `LauncherPopup.qml` (a `Popup` with `Exclusive` keyboard foc
 accent-insensitive scoring, then launch count from `Quickshell.statePath("launcher-usage.json")` —
 bound to the file's `text()`, since `loaded` never fired with `blockLoading`), `clipboard`
 (`cliphist list`, copy/delete pass the whole line on stdin via `$1`, detached so a closing popup
-can't kill them), `power` (old `powermenu.sh` actions; everything but lock needs a second Enter),
+can't kill them), `power` (lock, logout, suspend, reboot, power off; everything but lock needs a second Enter),
 `wallpapers` (a `GridView` of `~/Images/Wallpapers`, thumbnails decoded at thumbnail size, opens on
 the current one read from `~/.cache/wal/wal`; applying runs `~/.config/hypr/scripts/set_wallpaper.sh`
 = awww + `wal -n` + hyprlock copy + `refresh_colors.sh`). Hyprland binds `Super+Space`/`Super+H`/
-`Super+Escape`/`Super+W` call `qs ipc … toggle <tab> || <rofi/waypaper fallback>`.
+`Super+Escape`/`Super+W` call `qs ipc … toggle <tab>`; if the bar is down they restart it (`qs -c minimal -n -d`) then open the tab (`Super+W` falls back to waypaper).
 `PowerMenu.qml` (bar button) opens the power tab, the ControlCenter's cog the settings
 window (below). The launcher is pinned to the monitor focused when it OPENS (`Launcher.monitor`,
 reset if that monitor disappears), not to the live focus.

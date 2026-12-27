@@ -2,7 +2,6 @@
 
 WAL_COLORS="$HOME/.cache/wal/colors"
 HYPR_COLORS="$HOME/.cache/wal/colors-hyprland.conf"
-HYPR_COLORS_LUA="$HOME/.cache/wal/colors-hyprland.lua"
 
 # Attendre que Pywal ait fini d'écrire le fichier de couleurs (max ~2s)
 for _ in $(seq 1 20); do
@@ -15,31 +14,20 @@ if [ ! -s "$WAL_COLORS" ]; then
     exit 1
 fi
 
-# --- Génération pour Hyprland ---
-# On exporte toute la palette ($color0..$colorN) sous DEUX formes :
-#   - colors-hyprland.conf : hyprlang, sourcé par hyprlock.conf (hyprlock n'a
-#     pas migré vers Lua, il utilise toujours hyprlang).
-#   - colors-hyprland.lua  : table Lua, chargée par modules/colors.lua depuis
-#     la config Hyprland (Lua depuis Hyprland 0.55).
+# --- Palette pywal pour hyprlock ---
+# colors-hyprland.conf ($color0..$colorN) : hyprlang, sourcé par hyprlock.conf
+# (hyprlock n'a pas migré vers Lua). Hyprland lui-même suit matugen, plus bas.
 #
 # Écriture ATOMIQUE : on remplit d'abord un fichier temporaire, puis on le
-# renomme d'un coup (mv). Ainsi ni Hyprland ni hyprlock ne lisent un fichier
-# vide ou partiel — sinon $color1 est indéfini et le rechargement échoue avec
-# "failed to parse $color1 as a color" (voir apparence.lua / hyprlock.conf).
+# renomme d'un coup (mv). Ainsi hyprlock ne lit jamais un fichier vide ou
+# partiel — sinon $color1 est indéfini (« failed to parse $color1 as a color »).
 TMP=$(mktemp "${HYPR_COLORS}.XXXXXX")
-TMP_LUA=$(mktemp "${HYPR_COLORS_LUA}.XXXXXX")
-
-printf '%s\n' \
-    '-- Palette Pywal générée par scripts/refresh_colors.sh.' \
-    '-- Ne pas éditer à la main : réécrit à chaque changement de fond d'"'"'écran.' \
-    'return {' >>"$TMP_LUA"
 
 i=0
 while IFS= read -r line; do
     hex=$(printf '%s' "$line" | tr -d '#')
     if [ -n "$hex" ]; then
         printf '$color%d = rgb(%s)\n' "$i" "$hex" >>"$TMP"
-        printf '    color%d = "rgb(%s)",\n' "$i" "$hex" >>"$TMP_LUA"
     fi
     i=$((i + 1))
 done <"$WAL_COLORS"
@@ -51,24 +39,19 @@ if [ -s "$WAL_SH" ]; then
     BG=$(sed -n "s/^background='#\(.*\)'.*/\1/p" "$WAL_SH")
     if [ -n "$FG" ]; then
         printf '$foreground = rgb(%s)\n' "$FG" >>"$TMP"
-        printf '    foreground = "rgb(%s)",\n' "$FG" >>"$TMP_LUA"
     fi
     if [ -n "$BG" ]; then
         printf '$background = rgb(%s)\n' "$BG" >>"$TMP"
-        printf '    background = "rgb(%s)",\n' "$BG" >>"$TMP_LUA"
     fi
 fi
 
-printf '}\n' >>"$TMP_LUA"
-
 # Renommage atomique (même système de fichiers → instantané et sûr).
 mv -f "$TMP" "$HYPR_COLORS"
-mv -f "$TMP_LUA" "$HYPR_COLORS_LUA"
 
 # --- Palette Material pour la barre Quickshell (matugen) ---
-# Pywal reste la source de Hyprland, hyprlock et Rofi. La barre Quickshell lit
-# cette palette (~/.config/quickshell/minimal/Theme.qml), et kitty, Neovim, Yazi
-# et GTK en dérivent (matugen_apps.py). Elle donne des rôles
+# Pywal reste la source de hyprlock. La barre Quickshell lit cette
+# palette (~/.config/quickshell/minimal/Theme.qml), et Hyprland, kitty, Neovim,
+# Yazi et GTK en dérivent (matugen_apps.py). Elle donne des rôles
 # nommés (surface, primary, texte sur primary…) au lieu de 16 couleurs brutes.
 # Quickshell surveille le fichier : pas de rechargement à déclencher.
 #
@@ -151,9 +134,10 @@ with os.fdopen(fd, "w") as f:
 os.replace(tmp, out_path)
 PY
 
-# --- Kitty, Neovim, Yazi et GTK (Thunar), mêmes rôles Material que la barre ---
-# Écrit colors-kitty.conf (include dans kitty.conf), colors-nvim.lua (lu et
-# surveillé par nvim, qui suit donc en direct), yazi-theme.toml (lien
+# --- Hyprland, kitty, Neovim, Yazi et GTK (Thunar), mêmes rôles que la barre ---
+# Écrit colors-hyprland.lua (modules/colors.lua, relu par le reload final),
+# colors-kitty.conf (include dans kitty.conf), colors-nvim.lua (surveillé par
+# nvim, qui suit donc en direct), yazi-theme.toml (lien
 # ~/.config/yazi/theme.toml) et colors-gtk{3,4}.css (@import dans
 # ~/.config/gtk-{3,4}.0/gtk.css, lus par le thème adw-gtk3).
 # Yazi et les applis GTK relisent leurs couleurs au prochain lancement.
