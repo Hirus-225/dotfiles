@@ -6,13 +6,38 @@ import qs
 SettingsPage {
     id: root
 
+    property bool wifiPasswordVisible: false
+    property bool wifiPasswordLoading: false
+    property string wifiPassword: ""
+
+    function clearWifiPassword(): void {
+        activeWifi.running = false;
+        savedSecret.running = false;
+        wifiPasswordVisible = false;
+        wifiPasswordLoading = false;
+        wifiPassword = "";
+    }
+
+    function revealWifiPassword(): void {
+        if (wifiPasswordVisible || wifiPasswordLoading || !Services.wifiConnected) {
+            clearWifiPassword();
+            return;
+        }
+        wifiPassword = "";
+        wifiPasswordLoading = true;
+        activeWifi.running = true;
+    }
+
     // Bail de Services : le scan du menu Wi-Fi n'a lieu que panneau ouvert.
     Component.onCompleted: {
         Services.acquire();
         DnsFix.clearResult();
         DnsFix.refresh();
     }
-    Component.onDestruction: Services.release()
+    Component.onDestruction: {
+        clearWifiPassword();
+        Services.release();
+    }
 
     SettingsGroup {
         SettingRow {
@@ -41,6 +66,23 @@ SettingsPage {
             active: Services.wifiAvailable && Services.wifiEnabled
             sourceComponent: WifiMenu { rows: 7 }
         }
+
+        SettingRow {
+            visible: Services.wifiConnected !== null
+            label: "Mot de passe"
+            detail: root.wifiPasswordLoading ? "Lecture du secret enregistré…"
+                  : root.wifiPasswordVisible ? root.wifiPassword
+                  : "Masqué"
+            detailColor: root.wifiPasswordVisible ? Theme.fg : Theme.fgSecondary
+
+            SettingButton {
+                enabled: !root.wifiPasswordLoading
+                text: root.wifiPasswordLoading ? "…"
+                    : root.wifiPasswordVisible ? "Masquer" : "Afficher"
+                onClicked: root.revealWifiPassword()
+            }
+        }
+
         StyledText {
             leftPadding: 4
             text: "Cliquer sur le réseau connecté le déconnecte."
@@ -110,10 +152,51 @@ SettingsPage {
             }
         }
     }
+
+    // Le secret est lu à la demande depuis le profil Wi-Fi actif. On garde
+    // UUID et PSK dans des arguments distincts, sans shell ni journalisation.
+    Process {
+        id: activeWifi
+        command: ["nmcli", "--terse", "--fields", "UUID,TYPE", "connection", "show", "--active"]
+        stdout: StdioCollector { id: activeWifiOutput }
+        onExited: code => {
+            const profile = code === 0
+                ? activeWifiOutput.text.trim().split("\n")
+                    .map(line => line.split(":"))
+                    .find(parts => parts.length >= 2 && parts[1] === "802-11-wireless")
+                : null;
+            if (!profile || !profile[0]) {
+                root.wifiPasswordLoading = false;
+                root.wifiPassword = "Mot de passe indisponible";
+                root.wifiPasswordVisible = true;
+                return;
+            }
+            savedSecret.command = ["nmcli", "--show-secrets", "--get-values",
+                "802-11-wireless-security.psk", "connection", "show", "uuid", profile[0]];
+            savedSecret.running = true;
+        }
+    }
+
+    Process {
+        id: savedSecret
+        stdout: StdioCollector { id: savedSecretOutput }
+        stderr: StdioCollector {}
+        onExited: code => {
+            const secret = savedSecretOutput.text.trim();
+            root.wifiPassword = code === 0 && secret !== ""
+                ? secret : "Mot de passe indisponible";
+            root.wifiPasswordLoading = false;
+            root.wifiPasswordVisible = true;
+        }
+    }
+
     // L'adresse arrive un peu après la connexion.
     Connections {
         target: Services
-        function onWifiConnectedChanged(): void { later.restart(); }
+        function onWifiConnectedChanged(): void {
+            root.clearWifiPassword();
+            later.restart();
+        }
     }
     Timer { id: later; interval: 2000; onTriggered: { links.running = true; DnsFix.refresh(); } }
 }
